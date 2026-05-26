@@ -1,6 +1,7 @@
 """Userbot application adapter for the reusable MAX client."""
 
 import asyncio
+import os
 from typing import Any
 
 import maxlib.client
@@ -37,7 +38,11 @@ class UserbotClient(maxlib.client.MaxClient):
 
     def __init__(self, token: str, viewer_id: str, device_id: str) -> None:
         super().__init__(token=token, viewer_id=viewer_id, device_id=device_id)
-        self.db = maxlib.storage.JsonDatabase(maxlib.paths.project_path("database.json"))
+        database_file = os.getenv(
+            "MAXIM_DATABASE_FILE",
+            str(maxlib.paths.project_path("database.json")),
+        )
+        self.db = maxlib.storage.JsonDatabase(database_file)
         self.i18n = userbot.i18n.I18n(self.db)
         self.plugin_manager: Any = None
 

@@ -18,6 +18,7 @@ pip-delete-this-directory.txt
 # Local secrets/session state
 .env
 .env.*
+!.env.example
 session.json
 userbot_db.json
 database.json

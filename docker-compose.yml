@@ -1,0 +1,21 @@
+services:
+  maxim:
+    image: ${MAXIM_IMAGE:-maxim:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      MAXIM_SESSION_FILE: /run/secrets/maxim_session
+      MAXIM_DATABASE_FILE: /app/data/database.json
+    secrets:
+      - maxim_session
+    volumes:
+      - maxim-data:/app/data
+
+secrets:
+  maxim_session:
+    file: ./session.json
+
+volumes:
+  maxim-data:

@@ -1,8 +1,8 @@
 import asyncio
-import os
-import sys
-import signal
 import logging
+import os
+import signal
+import sys
 from userbot import utils
 from userbot.logging_utils import memory_handler
 from userbot.client import UserbotClient
@@ -27,7 +27,7 @@ async def main():
     print("      web.max.ru Python Userbot         ")
     print("========================================")
     
-    session_file = "session.json"
+    session_file = os.getenv("MAXIM_SESSION_FILE", "session.json")
     if not os.path.exists(session_file):
         print(f"Error: Session file '{session_file}' not found in the workspace!")
         print("Please run extraction script first: python3 save_session.py")

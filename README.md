@@ -65,6 +65,31 @@ python3 run.py
 
 Commands are sent from the same MAX account. Default prefix: `.`.
 
+## Docker
+
+Extract `session.json` first, then start the bot with Docker Compose:
+
+```bash
+docker compose up --build -d
+```
+
+Useful commands:
+
+```bash
+docker compose logs -f maxim
+docker compose restart maxim
+docker compose down
+```
+
+Compose mounts `session.json` as a Docker secret and stores runtime state in the
+`maxim-data` volume. The image never contains your session token.
+
+You can run a prebuilt image by overriding `MAXIM_IMAGE`:
+
+```bash
+MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
+```
+
 ## Commands
 
 | Command | Description |
@@ -110,6 +135,21 @@ Ignored runtime files:
 - `session.json` - MAX auth session.
 - `database.json` - userbot settings and state.
 - `userbot/loaded_modules/*.py` - runtime-loaded modules.
+
+## CI/CD
+
+GitLab CI is configured in `.gitlab-ci.yml`:
+
+- `python-check` compiles the project and smoke-tests plugin loading.
+- `compose-check` validates `docker-compose.yml`.
+- `build-image` builds and pushes `$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA`.
+- The default branch also publishes `$CI_REGISTRY_IMAGE:latest`.
+- `deploy-compose` is a manual production job that runs `docker compose pull`
+  and `docker compose up -d --remove-orphans`.
+
+For deployment, run the job on a runner that has Docker access. Provide
+`session.json` either as a local file next to the compose file or as a protected
+GitLab CI variable named `MAXIM_SESSION_JSON`.
 
 ## Development
 
