@@ -106,11 +106,19 @@ class _MessageRenderer:
         if not self._line_start or not self._source.startswith("> ", self._index):
             return False
 
-        self._index += 2
         start = self._position
-        while self._index < len(self._source) and self._source[self._index] != "\n":
-            self._append_character(self._source[self._index])
+        while self._source.startswith("> ", self._index):
+            self._index += 2
+            while self._index < len(self._source) and self._source[self._index] != "\n":
+                self._append_character(self._source[self._index])
+                self._index += 1
+
+            if not self._source.startswith("\n> ", self._index):
+                break
+
+            self._append_character("\n")
             self._index += 1
+
         if self._position > start:
             self._elements.append(_element("QUOTE", start, self._position))
         self._line_start = False
