@@ -19,7 +19,9 @@ class LogsModule(Module):
             limit = 60
 
         text = format_logs(level=level, limit=max(1, min(limit, 200)))
-        await event.edit("<b>Logs</b>\n<code>" + utils.escape_html(utils.truncate(text, 3500)) + "</code>")
+        if text == "No logs captured.":
+            text = self.t("logs.empty")
+        await event.edit(self.t("logs.title") + "\n<code>" + utils.escape_html(utils.truncate(text, 3500)) + "</code>")
 
     @command(name="clearlogs", prefix=".")
     async def clearlogs_cmd(self, event):
@@ -28,4 +30,4 @@ class LogsModule(Module):
             return
 
         clear_logs()
-        await event.edit("Logs cleared.")
+        await event.edit(self.t("logs.cleared"))

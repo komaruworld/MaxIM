@@ -12,11 +12,17 @@ class WeatherModule(Module):
             
         parts = event.text.strip().split(maxsplit=1)
         if len(parts) < 2:
-            await event.edit("❌ Please specify a city! (e.g. .weather Москва)")
+            await event.edit(
+                "❌ "
+                + self.t(
+                    "weather.usage",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
             return
             
         city = parts[1]
-        await event.edit(f"🌍 Fetching weather for '{city}'...")
+        await event.edit("🌍 " + self.t("weather.fetching", city=utils.escape_html(city)))
         
         # We query wttr.in with specific formatting. It returns plain-text weather details
         # format: %l (location), %c (condition emoji), %t (temperature), %C (condition name)
@@ -30,7 +36,7 @@ class WeatherModule(Module):
             async with aiohttp.ClientSession() as session:
                 async with session.get(url, headers=headers) as resp:
                     if resp.status != 200:
-                        await event.edit(f"❌ Weather service is currently unavailable.")
+                        await event.edit("❌ " + self.t("weather.unavailable"))
                         return
                     weather_text = await resp.text()
                     
@@ -38,9 +44,9 @@ class WeatherModule(Module):
                 weather_text = weather_text.strip()
                 
                 if "404" in weather_text or "Not Found" in weather_text or len(weather_text) > 100:
-                    await event.edit(f"❌ City '{city}' not found! Please check the spelling.")
+                    await event.edit("❌ " + self.t("weather.not_found", city=utils.escape_html(city)))
                 else:
-                    await event.edit(f"<b>Weather Info:</b>\n➡️ <code>{weather_text}</code>")
+                    await event.edit(f"<b>{self.t('weather.title')}:</b>\n➡️ <code>{utils.escape_html(weather_text)}</code>")
                     
         except Exception as e:
-            await event.edit(f"❌ Weather Error: {e}")
+            await event.edit("❌ " + self.t("weather.error", error=utils.escape_html(e)))

@@ -3,7 +3,8 @@ from pathlib import Path
 
 
 SETTINGS_NS = "userbot.settings"
-DEFAULT_LANG = "en"
+DEFAULT_LANG = "ru"
+FALLBACK_LANG = "en"
 
 
 class I18n:
@@ -43,7 +44,7 @@ class I18n:
         lang = self.get_lang()
         value = self._packs.get(lang, {}).get(key)
         if value is None:
-            value = self._packs.get(DEFAULT_LANG, {}).get(key, key)
+            value = self._packs.get(FALLBACK_LANG, {}).get(key, key)
 
         if kwargs:
             try:

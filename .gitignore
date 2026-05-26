@@ -1,14 +1,12 @@
-# сессия
-session.json
-# пайтончмо
+# Python
 __pycache__/
 *.py[cod]
+*.pyo
 *$py.class
 *.so
-.pytest_cache/
-.mypy_cache/
+.python-version
 
-# калость 
+# Virtual environments
 .venv/
 venv/
 ENV/
@@ -17,9 +15,32 @@ lib/
 pip-log.txt
 pip-delete-this-directory.txt
 
-# КалостьIDE
-.vscode/
+# Local secrets/session state
+.env
+.env.*
+session.json
+userbot_db.json
+
+# Runtime-loaded modules
+userbot/loaded_modules/*
+!userbot/loaded_modules/__init__.py
+
+# Test/cache output
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs and local artifacts
+*.log
+logs/
+tmp/
+
+# Editor/OS
+.DS_Store
 .idea/
+.vscode/
 *.swp
 *.swo
 *~

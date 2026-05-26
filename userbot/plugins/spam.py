@@ -1,4 +1,5 @@
 import asyncio
+from userbot import utils
 from userbot.manager import Module, command
 
 class SpamModule(Module):
@@ -11,31 +12,37 @@ class SpamModule(Module):
             
         parts = event.text.strip().split(maxsplit=2)
         if len(parts) < 3:
-            await event.edit("❌ Usage: .spam <count> <text> (e.g. .spam 5 Hello!)")
+            await event.edit(
+                "❌ "
+                + self.t(
+                    "spam.usage",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
             return
             
         try:
             count = int(parts[1])
         except ValueError:
-            await event.edit("❌ Error: Count must be an integer!")
+            await event.edit("❌ " + self.t("spam.count_integer"))
             return
             
         spam_text = parts[2]
         
         # Safety limits: Prevent negative numbers
         if count <= 0:
-            await event.edit("<b>Spam</b>\n❌ Error: Count must be greater than 0.")
+            await event.edit("❌ " + self.t("spam.count_positive"))
             return
                 
         # Status edit on the trigger command message
-        await event.edit(f"<b>Spam</b>\n🚀 Sending {count} spam messages...")
+        await event.edit("🚀 " + self.t("spam.sending", count=count))
         
         try:
             for i in range(count):
                 await event.reply(spam_text)
                 
-            await event.edit(f"✅ Successfully sent {count} spam messages!")
+            await event.edit("✅ " + self.t("spam.sent", count=count))
             
         except Exception as e:
             print(f"[Spam Module] Error: {e}")
-            await event.edit(f"❌ Spam halted: {e}")
+            await event.edit("❌ " + self.t("spam.halted", error=utils.escape_html(e)))

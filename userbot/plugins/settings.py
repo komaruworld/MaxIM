@@ -13,12 +13,48 @@ class SettingsModule(Module):
 
         manager = self.client.plugin_manager
         await event.edit(
-            "<b>Userbot</b>\n"
-            f"Prefix: <code>{utils.escape_html(manager.get_prefix())}</code>\n"
-            f"Modules: <code>{len(manager.modules)}</code>\n"
-            f"Commands: <code>{len(manager.command_registry)}</code>\n"
-            f"Uptime: <code>{utils.format_uptime(self.client.uptime)}</code>"
+            f"<b>{self.t('info.title')}</b>\n"
+            f"{self.t('info.prefix')}: <code>{utils.escape_html(manager.get_prefix())}</code>\n"
+            f"{self.t('info.lang')}: <code>{utils.escape_html(self.client.i18n.get_lang())}</code>\n"
+            f"{self.t('info.modules')}: <code>{len(manager.modules)}</code>\n"
+            f"{self.t('info.commands')}: <code>{len(manager.command_registry)}</code>\n"
+            f"{self.t('info.uptime')}: <code>{utils.format_uptime(self.client.uptime)}</code>"
         )
+
+    @command(name="lang", prefix=".")
+    async def lang_cmd(self, event):
+        """ru|en - switch interface language."""
+        if not event.is_self:
+            return
+
+        manager = self.client.plugin_manager
+        prefix = manager.get_prefix()
+        available = ", ".join(self.client.i18n.available())
+
+        if not event.args:
+            await event.edit(
+                self.t(
+                    "lang.current",
+                    lang=utils.escape_html(self.client.i18n.get_lang()),
+                    available=utils.escape_html(available),
+                )
+                + "\n"
+                + self.t("lang.usage", prefix=utils.escape_html(prefix))
+            )
+            return
+
+        lang = event.args[0].lower()
+        if not self.client.i18n.set_lang(lang):
+            await event.edit(
+                self.t(
+                    "lang.unsupported",
+                    lang=utils.escape_html(lang),
+                    available=utils.escape_html(available),
+                )
+            )
+            return
+
+        await event.edit(self.t("lang.saved", lang=utils.escape_html(lang)))
 
     @command(name="setprefix", prefix=".")
     async def setprefix_cmd(self, event):
@@ -27,7 +63,7 @@ class SettingsModule(Module):
             return
 
         if not event.args:
-            await event.edit("Specify a new prefix.")
+            await event.edit(self.t("settings.prefix_specify"))
             return
 
         manager = self.client.plugin_manager
@@ -35,9 +71,10 @@ class SettingsModule(Module):
         new_prefix = event.args[0]
         manager.set_prefix(new_prefix)
         await event.edit(
-            "<b>Prefix updated</b>\n"
-            f"Old: <code>{utils.escape_html(old_prefix)}</code>\n"
-            f"New: <code>{utils.escape_html(new_prefix)}</code>"
+            self.t("settings.prefix_updated")
+            + "\n"
+            + f"{self.t('settings.prefix_old')}: <code>{utils.escape_html(old_prefix)}</code>\n"
+            + f"{self.t('settings.prefix_new')}: <code>{utils.escape_html(new_prefix)}</code>"
         )
 
     @command(name="aliases", prefix=".")
@@ -48,10 +85,10 @@ class SettingsModule(Module):
 
         aliases = self.client.plugin_manager.aliases
         if not aliases:
-            await event.edit("<b>Aliases</b>\nNo aliases configured.")
+            await event.edit(self.t("aliases.empty"))
             return
 
-        lines = ["<b>Aliases</b>"]
+        lines = [self.t("aliases.title")]
         for alias, target in sorted(aliases.items()):
             lines.append(
                 f"<code>{utils.escape_html(alias)}</code> -> <code>{utils.escape_html(target)}</code>"
@@ -65,8 +102,9 @@ class SettingsModule(Module):
             return
 
         raw = event.args_raw
+        prefix = self.client.plugin_manager.get_prefix()
         if not raw:
-            await event.edit("Usage: <code>.addalias p ping</code>")
+            await event.edit(self.t("aliases.usage_add", prefix=utils.escape_html(prefix)))
             return
 
         added = []
@@ -82,10 +120,11 @@ class SettingsModule(Module):
             else:
                 failed.append(line)
 
-        response = ["<b>Aliases</b>"]
+        response = [self.t("aliases.title")]
         if added:
             response.append(
-                "Added:\n"
+                self.t("aliases.added")
+                + "\n"
                 + "\n".join(
                     f"- <code>{utils.escape_html(alias)}</code> -> <code>{utils.escape_html(target)}</code>"
                     for alias, target in added
@@ -93,7 +132,8 @@ class SettingsModule(Module):
             )
         if failed:
             response.append(
-                "Failed:\n"
+                self.t("aliases.failed")
+                + "\n"
                 + "\n".join(f"- <code>{utils.escape_html(item)}</code>" for item in failed)
             )
         await event.edit("\n\n".join(response))
@@ -105,15 +145,16 @@ class SettingsModule(Module):
             return
 
         raw = event.args_raw.strip()
+        prefix = self.client.plugin_manager.get_prefix()
         if not raw:
-            await event.edit("Usage: <code>.delalias p</code>")
+            await event.edit(self.t("aliases.usage_del", prefix=utils.escape_html(prefix)))
             return
 
         if raw in {"-c", "--clear"}:
             self.client.plugin_manager.aliases.clear()
             self.db.set(SETTINGS_NS, "aliases", {})
             self.client.plugin_manager.rebuild_registry()
-            await event.edit("All aliases cleared.")
+            await event.edit(self.t("aliases.cleared"))
             return
 
         removed = []
@@ -124,11 +165,11 @@ class SettingsModule(Module):
             else:
                 missed.append(item)
 
-        lines = ["<b>Aliases</b>"]
+        lines = [self.t("aliases.title")]
         if removed:
-            lines.append("Removed: <code>" + ", ".join(map(utils.escape_html, removed)) + "</code>")
+            lines.append(self.t("aliases.removed", items=", ".join(map(utils.escape_html, removed))))
         if missed:
-            lines.append("Not found: <code>" + ", ".join(map(utils.escape_html, missed)) + "</code>")
+            lines.append(self.t("aliases.not_found", items=", ".join(map(utils.escape_html, missed))))
         await event.edit("\n".join(lines))
 
     @command(name="blacklist", prefix=".")
@@ -142,7 +183,7 @@ class SettingsModule(Module):
         if target not in current:
             current.append(target)
             self.db.set(SETTINGS_NS, "blacklist_chats", current)
-        await event.edit(f"Chat <code>{utils.escape_html(target)}</code> blacklisted.")
+        await event.edit(self.t("settings.blacklist_chat", target=utils.escape_html(target)))
 
     @command(name="unblacklist", prefix=".")
     async def unblacklist_cmd(self, event):
@@ -153,7 +194,7 @@ class SettingsModule(Module):
         target = event.args[0] if event.args else str(event.chat_id)
         current = [str(item) for item in self.db.get(SETTINGS_NS, "blacklist_chats", [])]
         self.db.set(SETTINGS_NS, "blacklist_chats", [item for item in current if item != target])
-        await event.edit(f"Chat <code>{utils.escape_html(target)}</code> unblacklisted.")
+        await event.edit(self.t("settings.unblacklist_chat", target=utils.escape_html(target)))
 
     @command(name="blacklistuser", prefix=".")
     async def blacklistuser_cmd(self, event):
@@ -162,14 +203,19 @@ class SettingsModule(Module):
             return
 
         if not event.args:
-            await event.edit("Usage: <code>.blacklistuser &lt;user_id&gt;</code>")
+            await event.edit(
+                self.t(
+                    "settings.usage_blacklist_user",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
             return
         target = event.args[0]
         current = [str(item) for item in self.db.get(SETTINGS_NS, "blacklist_users", [])]
         if target not in current:
             current.append(target)
             self.db.set(SETTINGS_NS, "blacklist_users", current)
-        await event.edit(f"User <code>{utils.escape_html(target)}</code> blacklisted.")
+        await event.edit(self.t("settings.blacklist_user", target=utils.escape_html(target)))
 
     @command(name="unblacklistuser", prefix=".")
     async def unblacklistuser_cmd(self, event):
@@ -178,12 +224,17 @@ class SettingsModule(Module):
             return
 
         if not event.args:
-            await event.edit("Usage: <code>.unblacklistuser &lt;user_id&gt;</code>")
+            await event.edit(
+                self.t(
+                    "settings.usage_unblacklist_user",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
             return
         target = event.args[0]
         current = [str(item) for item in self.db.get(SETTINGS_NS, "blacklist_users", [])]
         self.db.set(SETTINGS_NS, "blacklist_users", [item for item in current if item != target])
-        await event.edit(f"User <code>{utils.escape_html(target)}</code> unblacklisted.")
+        await event.edit(self.t("settings.unblacklist_user", target=utils.escape_html(target)))
 
     @command(name="togglemod", prefix=".")
     async def togglemod_cmd(self, event):
@@ -192,14 +243,23 @@ class SettingsModule(Module):
             return
 
         if not event.args:
-            await event.edit("Usage: <code>.togglemod &lt;module&gt;</code>")
+            await event.edit(
+                self.t(
+                    "settings.usage_togglemod",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
             return
         state, target = self.client.plugin_manager.toggle_module(event.args[0])
         if state is None:
-            await event.edit(utils.escape_html(target))
+            await event.edit(self.t("common.command_not_found"))
             return
         await event.edit(
-            f"{'Disabled' if state else 'Enabled'} module <code>{utils.escape_html(target)}</code>."
+            self.t(
+                "settings.module_toggled",
+                state=self.t("common.disabled" if state else "common.enabled"),
+                target=utils.escape_html(target),
+            )
         )
 
     @command(name="togglecmd", prefix=".")
@@ -210,7 +270,12 @@ class SettingsModule(Module):
 
         args = event.args
         if not args:
-            await event.edit("Usage: <code>.togglecmd ping</code>")
+            await event.edit(
+                self.t(
+                    "settings.usage_togglecmd",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
             return
 
         if len(args) == 1:
@@ -219,10 +284,19 @@ class SettingsModule(Module):
             state, target = self.client.plugin_manager.toggle_command(args[0], args[1])
 
         if state is None:
-            await event.edit(utils.escape_html(target))
+            key = (
+                "common.command_not_in_module"
+                if target == "Command not found in module."
+                else "common.command_not_found"
+            )
+            await event.edit(self.t(key))
             return
         await event.edit(
-            f"{'Disabled' if state else 'Enabled'} command <code>{utils.escape_html(target)}</code>."
+            self.t(
+                "settings.command_toggled",
+                state=self.t("common.disabled" if state else "common.enabled"),
+                target=utils.escape_html(target),
+            )
         )
 
     @command(name="clearmodule", prefix=".")
@@ -232,7 +306,12 @@ class SettingsModule(Module):
             return
 
         if not event.args:
-            await event.edit("Usage: <code>.clearmodule &lt;module&gt;</code>")
+            await event.edit(
+                self.t(
+                    "settings.usage_clearmodule",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
             return
 
         module = self.client.plugin_manager.lookup(event.args[0])
@@ -251,7 +330,7 @@ class SettingsModule(Module):
         )
 
         self.client.plugin_manager.rebuild_registry()
-        await event.edit(f"Cleared module <code>{utils.escape_html(module_key)}</code>.")
+        await event.edit(self.t("settings.module_cleared", module=utils.escape_html(module_key)))
 
     @command(name="cleardb", prefix=".")
     async def cleardb_cmd(self, event):
@@ -260,10 +339,15 @@ class SettingsModule(Module):
             return
 
         if "--confirm" not in event.args:
-            await event.edit("Use <code>.cleardb --confirm</code> to clear the DB.")
+            await event.edit(
+                self.t(
+                    "settings.cleardb_confirm",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
             return
 
         self.db.clear()
         self.client.plugin_manager.aliases = {}
         self.client.plugin_manager.rebuild_registry()
-        await event.edit("Database cleared.")
+        await event.edit(self.t("settings.database_cleared"))

@@ -20,24 +20,27 @@ class HelpModule(Module):
                 
             method = manager.command_methods.get(target)
             if method:
-                doc = method.__doc__ or "No description available."
+                doc = method.__doc__ or self.t("common.no_description")
                 response = (
-                    f"<b>Command:</b> <code>{utils.escape_html(prefix + target)}</code>\n"
-                    f"📝 <b>Details:</b> <i>{doc.strip()}</i>"
+                    self.t("help.command", command=utils.escape_html(prefix + target))
+                    + "\n"
+                    + f"📝 <b>{self.t('help.details')}:</b> <i>{utils.escape_html(doc.strip())}</i>"
                 )
                 await event.edit(response)
                 return
             else:
-                await event.edit(f"Command <code>{utils.escape_html(target)}</code> not found.")
+                await event.edit(self.t("help.not_found", command=utils.escape_html(target)))
                 return
                 
         # Standard .help: list all modules and their commands
-        response_lines = ["<b>Modules & Commands:</b>\n"]
+        response_lines = [self.t("help.title") + "\n"]
         
         for mod in manager.get_visible_modules():
             mod_name = mod.__class__.__name__.replace("Module", "")
-            mod_doc = mod.__doc__ or "No description."
-            response_lines.append(f"📦 <b>{mod_name}</b> — <i>{mod_doc.strip()}</i>")
+            mod_doc = mod.__doc__ or self.t("common.no_description")
+            response_lines.append(
+                f"📦 <b>{utils.escape_html(mod_name)}</b> - <i>{utils.escape_html(mod_doc.strip())}</i>"
+            )
             
             # Find commands registered by this module
             mod_cmds = []

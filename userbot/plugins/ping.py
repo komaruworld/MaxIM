@@ -21,9 +21,9 @@ class PingModule(Module):
             
             # Шаг 3: Изменяем сообщение ВСЕГО ОДИН РАЗ, выводя сразу красивый результат
             response_text = (
-                "<b>Ping</b>\n"
+                f"<b>{self.t('ping.title')}</b>\n"
                 f"⚡️ <b>Ping:</b> <code>{latency_str}</code>\n"
-                f"🕒 <b>Uptime:</b> <code>{uptime_str}</code>"
+                f"🕒 <b>{self.t('info.uptime')}:</b> <code>{uptime_str}</code>"
             )
             await event.edit(response_text)
             

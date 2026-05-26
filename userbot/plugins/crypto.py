@@ -1,5 +1,6 @@
 import asyncio
 import aiohttp
+from userbot import utils
 from userbot.manager import Module, command
 
 class CryptoModule(Module):
@@ -10,7 +11,7 @@ class CryptoModule(Module):
         if not event.is_self:
             return
             
-        await event.edit("🪙 Fetching live cryptocurrency rates...")
+        await event.edit("🪙 " + self.t("crypto.fetching"))
         
         symbols = {
             "BTC": "BTC-USDT",
@@ -38,18 +39,18 @@ class CryptoModule(Module):
                                 return ticker, f"${price_float:.2f}"
             except Exception as e:
                 print(f"[Crypto] OKX fetch error for {symbol}: {e}")
-            return ticker, "Unavailable"
+            return ticker, self.t("crypto.unavailable")
             
         try:
             async with aiohttp.ClientSession() as session:
                 tasks = [fetch_price(session, tk, sym) for tk, sym in symbols.items()]
                 results = await asyncio.gather(*tasks)
                 
-            response_lines = ["<b>Crypto Rates (OKX):</b>\n"]
+            response_lines = [f"<b>{self.t('crypto.title')}:</b>\n"]
             for ticker, price_str in results:
                 response_lines.append(f"• <b>{ticker}:</b> <code>{price_str}</code>")
                 
             await event.edit("\n".join(response_lines))
             
         except Exception as e:
-            await event.edit(f"❌ Crypto Error: {e}")
+            await event.edit("❌ " + self.t("crypto.error", error=utils.escape_html(e)))

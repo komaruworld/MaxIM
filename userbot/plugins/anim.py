@@ -1,4 +1,5 @@
 import asyncio
+from userbot import utils
 from userbot.manager import Module, command
 
 class AnimModule(Module):
@@ -16,12 +17,12 @@ class AnimModule(Module):
             " [████░░░░░░] 40%",
             " [██████░░░░] 60%",
             " [████████░░] 80%",
-            " [██████████] 100%\n✨ Loading completed!"
+            " [██████████] 100%\n✨ OK"
         ]
         
         try:
             for frame in frames:
-                await event.edit(f"⏳ **Loading System Module...**\n{frame}")
+                await event.edit(f"⏳ <b>{self.t('anim.loading_title')}</b>\n{frame}")
                 await asyncio.sleep(0.4) # Wait 400ms between edits
         except Exception as e:
             print(f"[Anim Module] Loading error: {e}")
@@ -33,7 +34,13 @@ class AnimModule(Module):
             
         parts = event.text.strip().split(maxsplit=1)
         if len(parts) < 2:
-            await event.edit("❌ Please specify the text to type! (e.g. .typing Hello World)")
+            await event.edit(
+                "❌ "
+                + self.t(
+                    "anim.typing_usage",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
             return
             
         text_to_type = parts[1]

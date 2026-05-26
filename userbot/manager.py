@@ -398,7 +398,13 @@ class PluginManager:
                 # Try to edit the message to inform the user of the error
                 if event.is_self:
                     try:
-                        await event.edit(f"⚠️ **Error in {potential_cmd}:**\n`{e}`")
+                        await event.edit(
+                            event.t(
+                                "common.error_in",
+                                command=potential_cmd,
+                                error=str(e),
+                            )
+                        )
                     except:
                         pass
 

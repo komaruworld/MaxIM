@@ -1,4 +1,5 @@
 import re
+from userbot import utils
 from userbot.manager import Module, command
 
 class CalcModule(Module):
@@ -9,8 +10,9 @@ class CalcModule(Module):
             return
             
         parts = event.text.strip().split(maxsplit=1)
+        prefix = self.client.plugin_manager.get_prefix()
         if len(parts) < 2:
-            await event.edit("❌ Please provide a math expression! (e.g., .calc (2 + 3) * 10)")
+            await event.edit("❌ " + self.t("calc.usage", prefix=utils.escape_html(prefix)))
             return
             
         expression = parts[1]
@@ -18,16 +20,16 @@ class CalcModule(Module):
         # Security check: Allow only numbers, spaces, and math operators
         # This completely prevents arbitrary code injection or built-in functions
         if not re.match(r'^[0-9+\-*/().%\s]+$', expression):
-            await event.edit("❌ Error: Invalid characters! Only digits and basic math operators (+, -, *, /, %, parenthesis) are allowed.")
+            await event.edit("❌ " + self.t("calc.invalid"))
             return
             
         try:
             # Safely evaluate with no built-ins or context globals
             result = eval(expression, {"__builtins__": None}, {})
             await event.edit(
-                "<b>Calculator</b>\n"
-                f"🧮 <b>Expression:</b> <code>{expression}</code>\n"
-                f"🟢 <b>Result:</b> <code>{result}</code>"
+                f"<b>{self.t('calc.title')}</b>\n"
+                f"🧮 <b>{self.t('calc.expression')}:</b> <code>{utils.escape_html(expression)}</code>\n"
+                f"🟢 <b>{self.t('calc.result')}:</b> <code>{utils.escape_html(result)}</code>"
             )
         except Exception as e:
-            await event.edit(f"❌ Calculation Error: {e}")
+            await event.edit("❌ " + self.t("calc.error", error=utils.escape_html(e)))
