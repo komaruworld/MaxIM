@@ -1,0 +1,25 @@
+# сессия
+session.json
+# пайтончмо
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+
+# калость 
+.venv/
+venv/
+ENV/
+env/
+lib/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# КалостьIDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
