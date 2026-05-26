@@ -112,6 +112,27 @@ MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
 | `.aliases` | Показать алиасы. |
 | `.addalias alias command` | Добавить алиас. |
 | `.delalias alias` | Удалить алиас. |
+| `.settings` | Показать активные настройки юзербота. |
+| `.set key value` | Изменить настройку юзербота, например `prefix` или `spam_delay`. |
+| `.folders` | Показать папки чатов MAX. |
+| `.folders create title` | Создать папку чатов MAX. |
+| `.folders delete id` | Удалить папку чатов MAX. |
+| `.maxdel` | Показать статус удаления аккаунта MAX. |
+| `.maxdel schedule` / `.maxdel cancel` | Запланировать или отменить удаление аккаунта MAX. |
+| `.profile` | Показать ваш профиль MAX. |
+| `.profile name first [last]` | Изменить имя и фамилию. |
+| `.profile bio text` | Изменить описание профиля. |
+| `.profile username link` | Изменить ссылку профиля. |
+| `.profile avatar source` | Обновить аватар по URL, локальному пути или медиа из reply. |
+| `.profile avatar clear` | Сбросить аватар. |
+| `.react emoji_or_alias` / `.r` | Поставить реакцию на сообщение из reply. Алиасы вроде `like`, `love`, `fire` и `100` нормализуются в MAX emoji IDs. |
+| `.react clear` | Убрать свою реакцию с сообщения из reply. |
+| `.react list` | Показать реакции из update сообщения в reply. |
+| `.photo source` | Отправить фото по URL или локальному пути. |
+| `.video source` | Отправить видео по URL или локальному пути. |
+| `.file source` | Отправить файл по URL или локальному пути. |
+| `.audio source` | Отправить аудио по URL или локальному пути. |
+| `.download` | Скачать медиа из reply-сообщения в локальные downloads. |
 | `.spam count text` | Отправить текст несколько раз. |
 | `.loadmod path_or_url` / `.lm` | Загрузить Python-модуль. |
 | `.unloadmod module [-d]` / `.ulm` | Выгрузить модуль. |
@@ -150,7 +171,8 @@ MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
 - `maxlib.protocol.update_presence_request`
 - `maxlib.protocol.member_mgmt_request`
 - request-фабрики для auth, comments, reactions, folders, stickers, media stats,
-  organizations, banners и polls
+  organizations, banners, polls, profile updates, user info, chat history,
+  message deletion, pinning, typing indicators и chat join
 - `maxlib.protocol.normalize_reaction_id`
 - `maxlib.protocol.parse_websocket_frame`
 - `maxlib.protocol.WebSocketFrame`
@@ -181,15 +203,29 @@ MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
 - `maxlib.entities.Folder`
 - `maxlib.entities.users_from_response`
 - `maxlib.entities.chats_from_response`
+- `maxlib.entities.organizations_from_response`
 - `maxlib.entities.folders_from_response`
+- `maxlib.entities.user_from_response`
+- `maxlib.entities.chat_from_response`
 - `maxlib.client.MaxClient.get_user_entities`
 - `maxlib.client.MaxClient.get_common_chat_entities`
 - `maxlib.client.MaxClient.get_organization_entities`
 - `maxlib.client.MaxClient.sync_folder_entities`
 - `maxlib.client.MaxClient.get_folder_entities`
 - `maxlib.client.MaxClient.get_chat_history_messages`
+- `maxlib.client.MaxClient.send_photo`
+- `maxlib.client.MaxClient.send_video`
+- `maxlib.client.MaxClient.send_file`
+- `maxlib.client.MaxClient.send_audio`
+- `maxlib.client.MaxClient.download_attachment_content`
+- `maxlib.client.MaxClient.update_profile`
+- `maxlib.client.MaxClient.update_avatar`
 - `maxlib.events.UpdateEvent`
 - `maxlib.events.MessageUpdate`
+- `maxlib.events.MessageEdit`
+- `maxlib.events.MessageDelete`
+- `maxlib.events.UserTyping`
+- `maxlib.events.UserPresence`
 - `maxlib.events.event_from_update`
 - `maxlib.events.event_type_name`
 - `maxlib.messages.replied_message`
