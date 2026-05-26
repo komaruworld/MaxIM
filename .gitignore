@@ -21,6 +21,11 @@ pip-delete-this-directory.txt
 session.json
 userbot_db.json
 
+# Local agent/tool state
+.agents/
+.antigravitycli/
+.codex/
+
 # Runtime-loaded modules
 userbot/loaded_modules/*
 !userbot/loaded_modules/__init__.py
