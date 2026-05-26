@@ -24,14 +24,14 @@ class FetchModule(Module):
 
         client = self.client
         manager = client.plugin_manager
-        db = manager.db
+        db = client.db
 
         # --- Gather data ---
         viewer_id = client.viewer_id
         device_id = client.device_id
         uptime_str = utils.format_uptime(client.uptime)
         prefix = manager.get_prefix()
-        lang = manager.i18n.get_lang()
+        lang = client.i18n.get_lang()
         modules_count = len(manager.modules)
         commands_count = len(manager.command_registry)
         py_version = platform.python_version()
@@ -43,7 +43,8 @@ class FetchModule(Module):
 
         # Database file size
         try:
-            db_size = utils.format_bytes(os.path.getsize(db.path))
+            db_path = getattr(db, "path", None) or getattr(db, "filepath", None)
+            db_size = utils.format_bytes(os.path.getsize(db_path)) if db_path else self.t("common.unknown")
         except Exception:
             db_size = self.t("common.unknown")
 

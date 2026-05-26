@@ -38,6 +38,21 @@ def format_ping(latency_sec):
     else:
         return f"{latency_ms:.3f} ms"
 
+def format_bytes(value):
+    try:
+        size = float(value)
+    except (TypeError, ValueError):
+        return "0 B"
+
+    units = ["B", "KB", "MB", "GB", "TB"]
+    index = 0
+    while size >= 1024 and index < len(units) - 1:
+        size /= 1024
+        index += 1
+    if index == 0:
+        return f"{int(size)} {units[index]}"
+    return f"{size:.1f} {units[index]}"
+
 def escape_html(text):
     """Escapes text for safe HTML rendering."""
     return html.escape(str(text))
