@@ -7,6 +7,12 @@ from userbot import utils
 from userbot.manager import Module, command
 
 
+def _quote_block(text: object) -> str:
+    """Returns text prefixed for MAX quote element rendering."""
+    lines = str(text).splitlines() or [""]
+    return "\n".join(f"> {line}" for line in lines)
+
+
 class EvalModule(Module):
     """Execute Python code and inspect raw message JSON."""
 
@@ -43,7 +49,7 @@ class EvalModule(Module):
             output = utils.truncate(raw, 3500)
             await event.edit(
                 "[MaxIM] — Eval (raw JSON)\n"
-                f"{output}"
+                f"{_quote_block(output)}"
             )
             return
 
@@ -98,6 +104,7 @@ class EvalModule(Module):
         output = utils.truncate(output, 3500)
         await event.edit(
             "[MaxIM] — Eval\n"
-            f"Код: {utils.truncate(code, 100)}\n\n"
-            f"{output}"
+            f"Код: {utils.truncate(code, 100)}\n"
+            "Вывод:\n"
+            f"{_quote_block(output)}"
         )
