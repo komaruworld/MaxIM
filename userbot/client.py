@@ -2,6 +2,7 @@ import asyncio
 import json
 import time
 import websockets
+from userbot import utils
 from userbot.events import MessageEvent
 
 class UserbotClient:
@@ -119,6 +120,7 @@ class UserbotClient:
         
     async def send_message(self, chat_id, text):
         """Sends a message to the target chat (Opcode 64)."""
+        text = utils.render_message_text(text)
         payload = {
             "chatId": chat_id,
             "message": {
@@ -133,6 +135,7 @@ class UserbotClient:
 
     async def edit_message(self, chat_id, message_id, text):
         """Edits an existing message's text content (Opcode 67)."""
+        text = utils.render_message_text(text)
         payload = {
             "chatId": chat_id,
             "messageId": message_id,

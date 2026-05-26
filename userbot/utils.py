@@ -40,6 +40,18 @@ def escape_html(value):
     """Escapes a value for MAX/HTML-formatted bot responses."""
     return html.escape(str(value), quote=False)
 
+def render_message_text(value):
+    """Converts our lightweight HTML-ish templates to plain MAX text."""
+    text = str(value)
+    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"</?(?:b|strong|i|em|code|pre|u|s|strike|blockquote)(?:\s+[^>]*)?>",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    return html.unescape(text)
+
 def get_args_raw(text):
     parts = (text or "").strip().split(maxsplit=1)
     return parts[1] if len(parts) > 1 else ""
