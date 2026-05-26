@@ -1,4 +1,5 @@
 import time
+import maxlib.messages
 
 class MessageEvent:
     """Wraps an incoming new message event from web.max.ru (opcode 128) into a clean, object-oriented representation."""
@@ -10,19 +11,13 @@ class MessageEvent:
         self.chat_id = payload.get("chatId")
         self.unread = payload.get("unread")
         
-        msg_data = payload.get("message", {})
+        msg_data = maxlib.messages.message_from_update(raw_data)
         self.message_id = msg_data.get("id")
         self.sender_id = msg_data.get("sender")
         self.text = msg_data.get("text", "")
         self.timestamp = msg_data.get("time")
-        link_data = msg_data.get("link") if isinstance(msg_data.get("link"), dict) else {}
-        linked_message = link_data.get("message") if isinstance(link_data.get("message"), dict) else None
-        self.reply_msg_id = (
-            msg_data.get("replyMsgId")
-            or link_data.get("messageId")
-            or (linked_message or {}).get("id")
-        )
-        self.replied_message = self._find_replied_message(raw_data)
+        self.reply_msg_id = maxlib.messages.reply_message_id(msg_data)
+        self.replied_message = maxlib.messages.replied_message(raw_data)
         self.msg_data = msg_data
         
     @property
@@ -66,42 +61,6 @@ class MessageEvent:
     async def reply(self, text):
         """Sends a reply to the same chat."""
         return await self.client.send_message(self.chat_id, text)
-
-    def _find_replied_message(self, raw_data):
-        """Returns embedded replied message JSON when MAX includes it in the update."""
-        message_keys = {
-            "replyMessage",
-            "repliedMessage",
-            "reply",
-            "quotedMessage",
-            "quoted",
-            "originalMessage",
-            "linkedMessage",
-        }
-
-        def walk(value):
-            if isinstance(value, dict):
-                link = value.get("link")
-                if isinstance(link, dict) and link.get("type") == "REPLY":
-                    message = link.get("message")
-                    if isinstance(message, dict):
-                        return message
-                for key in message_keys:
-                    item = value.get(key)
-                    if isinstance(item, dict):
-                        return item
-                for item in value.values():
-                    found = walk(item)
-                    if found is not None:
-                        return found
-            elif isinstance(value, list):
-                for item in value:
-                    found = walk(item)
-                    if found is not None:
-                        return found
-            return None
-
-        return walk(raw_data)
 
     def t(self, key, **kwargs):
         """Translates a key with the client's active language pack."""

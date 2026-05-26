@@ -3,7 +3,7 @@ import sys
 import inspect
 import importlib.util
 from pathlib import Path
-from userbot.utils import PROJECT_ROOT
+import maxlib.paths
 
 SETTINGS_NS = "settings"
 
@@ -48,7 +48,7 @@ class PluginManager:
         self.command_registry = {}  # prefix+command -> bound method
 
         # Paths
-        self.loaded_modules_dir = PROJECT_ROOT / "userbot" / "plugins"
+        self.loaded_modules_dir = maxlib.paths.project_path("userbot", "plugins")
         self.loaded_modules_dir.mkdir(parents=True, exist_ok=True)
 
     @property
