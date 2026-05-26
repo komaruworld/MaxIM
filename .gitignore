@@ -20,6 +20,7 @@ pip-delete-this-directory.txt
 .env.*
 session.json
 userbot_db.json
+database.json
 
 # Local agent/tool state
 .agents/

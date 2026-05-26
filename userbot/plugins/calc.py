@@ -27,9 +27,9 @@ class CalcModule(Module):
             # Safely evaluate with no built-ins or context globals
             result = eval(expression, {"__builtins__": None}, {})
             await event.edit(
-                f"<b>{self.t('calc.title')}</b>\n"
-                f"🧮 <b>{self.t('calc.expression')}:</b> <code>{utils.escape_html(expression)}</code>\n"
-                f"🟢 <b>{self.t('calc.result')}:</b> <code>{utils.escape_html(result)}</code>"
+                f"{self.t('calc.title')}\n"
+                f"🧮 {self.t('calc.expression')}: {expression}\n"
+                f"🟢 {self.t('calc.result')}: {result}"
             )
         except Exception as e:
             await event.edit("❌ " + self.t("calc.error", error=utils.escape_html(e)))

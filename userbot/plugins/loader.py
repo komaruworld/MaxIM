@@ -30,7 +30,7 @@ class LoaderModule(Module):
 
     @command(name="loadmod", prefix=".", aliases=["lm"])
     async def loadmod_cmd(self, event):
-        """<path|url> - load a Python module."""
+        """path or url - load a Python module."""
         if not event.is_self:
             return
 
@@ -79,7 +79,7 @@ class LoaderModule(Module):
 
     @command(name="unloadmod", prefix=".", aliases=["ulm"])
     async def unloadmod_cmd(self, event):
-        """<module> [-d] - unload a module. Use -d to delete its file."""
+        """module [-d] - unload a module. Use -d to delete its file."""
         if not event.is_self:
             return
 
@@ -113,6 +113,6 @@ class LoaderModule(Module):
         for module in manager.modules:
             origin = getattr(module, "__origin__", "") or self.t("common.unknown")
             lines.append(
-                f"<code>{utils.escape_html(module.__class__.__name__)}</code> - {utils.escape_html(origin)}"
+                f"{module.__class__.__name__} - {origin}"
             )
         await event.edit("\n".join(lines))

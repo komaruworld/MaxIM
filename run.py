@@ -2,9 +2,23 @@ import asyncio
 import os
 import sys
 import signal
+import logging
 from userbot import utils
+from userbot.logging_utils import memory_handler
 from userbot.client import UserbotClient
 from userbot.manager import PluginManager
+
+# Setup basic logging to console and in-memory handler
+logging.basicConfig(
+    level=logging.INFO,
+    format='[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s',
+    datefmt='%H:%M:%S',
+    handlers=[
+        logging.StreamHandler(sys.stdout),
+        memory_handler
+    ]
+)
+logger = logging.getLogger("Runner")
 from userbot.logging_utils import install_log_capture
 
 async def main():

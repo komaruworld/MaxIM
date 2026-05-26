@@ -2,7 +2,8 @@ import json
 from pathlib import Path
 
 
-SETTINGS_NS = "userbot.settings"
+SETTINGS_NS = "settings"
+LANG_KEY = "lang"
 DEFAULT_LANG = "ru"
 FALLBACK_LANG = "en"
 
@@ -31,13 +32,13 @@ class I18n:
         return sorted(self._packs)
 
     def get_lang(self):
-        lang = self.db.get(SETTINGS_NS, "language", DEFAULT_LANG)
+        lang = self.db.get(SETTINGS_NS, LANG_KEY, DEFAULT_LANG)
         return lang if lang in self._packs else DEFAULT_LANG
 
     def set_lang(self, lang):
         if lang not in self._packs:
             return False
-        self.db.set(SETTINGS_NS, "language", lang)
+        self.db.set(SETTINGS_NS, LANG_KEY, lang)
         return True
 
     def t(self, key, **kwargs):
