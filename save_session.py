@@ -1,5 +1,6 @@
 import asyncio
 import json
+import maxlib.session
 from playwright.async_api import async_playwright
 
 async def main():
@@ -29,30 +30,14 @@ async def main():
             await browser.close()
             
             ls_data = json.loads(local_storage_str)
-            auth_str = ls_data.get("__oneme_auth")
-            device_id = ls_data.get("__oneme_device_id")
-            
-            if not auth_str or not device_id:
-                print("Error: Could not find authentication data in localStorage. Are you logged in?")
-                return
-                
-            auth_data = json.loads(auth_str)
-            token = auth_data.get("token")
-            viewer_id = auth_data.get("viewerId")
-            
-            session_data = {
-                "token": token,
-                "viewerId": viewer_id,
-                "deviceId": device_id
-            }
+            session = maxlib.session.session_from_local_storage(ls_data)
             
             output_file = "./session.json"
-            with open(output_file, "w", encoding="utf-8") as f:
-                json.dump(session_data, f, indent=2, ensure_ascii=False)
+            maxlib.session.save_session(session, output_file)
                 
             print(f"Success! Session successfully saved to {output_file}")
-            print(f"  Viewer ID: {viewer_id}")
-            print(f"  Device ID: {device_id}")
+            print(f"  Viewer ID: {session.viewer_id}")
+            print(f"  Device ID: {session.device_id}")
             
     except Exception as e:
         print(f"Error extracting session: {e}")

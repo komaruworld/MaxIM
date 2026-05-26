@@ -1,9 +1,8 @@
-import json
-import os
 import re
 
 import maxlib.formatting
 import maxlib.paths
+import maxlib.session
 import maxlib.storage
 
 
@@ -11,18 +10,7 @@ PROJECT_ROOT = maxlib.paths.PROJECT_ROOT
 
 def load_session(filepath="session.json"):
     """Loads the userbot session data from a JSON file."""
-    if not os.path.exists(filepath):
-        raise FileNotFoundError(f"Session file '{filepath}' not found! Please run 'save_session.py' first.")
-
-    with open(filepath, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    required_keys = ["token", "viewerId", "deviceId"]
-    for key in required_keys:
-        if key not in data:
-            raise KeyError(f"Invalid session format! Key '{key}' is missing from the session JSON.")
-
-    return data
+    return maxlib.session.load_session(filepath).to_json_dict()
 
 def format_uptime(seconds):
     """Formats seconds into H:MM:SS string for beautiful uptime display."""

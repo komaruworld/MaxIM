@@ -1,6 +1,6 @@
 import asyncio
 from userbot import utils
-from userbot.manager import Module, command
+from userbot.manager import Module, SETTINGS_NS, command
 
 class SpamModule(Module):
     """Spams a message multiple times in the chat with safety limits."""
@@ -33,13 +33,17 @@ class SpamModule(Module):
         if count <= 0:
             await event.edit("❌ " + self.t("spam.count_positive"))
             return
-                
+
         # Status edit on the trigger command message
         await event.edit("🚀 " + self.t("spam.sending", count=count))
-        
+
+        delay = self.db.get(SETTINGS_NS, "spam_delay", 0.1)
+
         try:
             for i in range(count):
                 await event.reply(spam_text)
+                if delay > 0 and i < count - 1:
+                    await asyncio.sleep(delay)
                 
             await event.edit("✅ " + self.t("spam.sent", count=count))
             

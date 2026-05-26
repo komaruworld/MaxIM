@@ -67,5 +67,10 @@
   "spam.halted": "Spam halted: {error}",
   "spam.sending": "Spam\nSending {count} messages...",
   "spam.sent": "Successfully sent {count} messages.",
-  "spam.usage": "Usage: {prefix}spam count text"
+  "spam.usage": "Usage: {prefix}spam count text",
+  "profile.fetching": "Fetching profile information...",
+  "profile.updated": "Profile updated successfully!",
+  "profile.updating": "Updating profile...",
+  "profile.avatar_updating": "Uploading and updating avatar...",
+  "profile.avatar_updated": "Avatar updated successfully!"
 }

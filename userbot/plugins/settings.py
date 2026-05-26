@@ -144,3 +144,307 @@ class SettingsModule(Module):
         if missed:
             lines.append(self.t("aliases.not_found", items=", ".join(missed)))
         await event.edit("\n".join(lines))
+
+    @command(name="settings", prefix=".")
+    async def settings_cmd(self, event):
+        """Lists all active userbot settings. Usage: .settings"""
+        if not event.is_self:
+            return
+
+        prefix = self.client.plugin_manager.get_prefix()
+        lang = self.client.i18n.get_lang()
+        spam_delay = self.db.get(SETTINGS_NS, "spam_delay", 0.1)
+
+        await event.edit(
+            "⚙️ **Настройки Юзербота**\n\n"
+            f"- **Префикс (prefix)**: `{prefix}`\n"
+            f"- **Язык (lang)**: `{lang}`\n"
+            f"- **Задержка спама (spam_delay)**: `{spam_delay}s`"
+        )
+
+    @command(name="set", prefix=".")
+    async def set_cmd(self, event):
+        """Sets a database setting. Usage: .set <key> <value>"""
+        if not event.is_self:
+            return
+
+        parts = event.args
+        if len(parts) < 2:
+            await event.edit("❌ Использование: .set <spam_delay|prefix> <значение>")
+            return
+
+        key = parts[0].lower()
+        val_str = parts[1]
+
+        if key == "spam_delay":
+            try:
+                val = float(val_str)
+                if val < 0:
+                    raise ValueError
+            except ValueError:
+                await event.edit("❌ spam_delay должен быть положительным числом.")
+                return
+            self.db.set(SETTINGS_NS, "spam_delay", val)
+            await event.edit(f"✅ Параметр `spam_delay` успешно установлен на {val} сек.")
+        elif key == "prefix":
+            if len(val_str) != 1:
+                await event.edit("❌ Префикс должен состоять ровно из 1 символа.")
+                return
+            self.client.plugin_manager.set_prefix(val_str)
+            self.client.plugin_manager.rebuild_registry()
+            await event.edit(f"✅ Префикс команд успешно изменён на `{val_str}`")
+        else:
+            await event.edit(f"❌ Неизвестный параметр: `{key}`. Доступные: spam_delay, prefix")
+
+    @command(name="folders", prefix=".")
+    async def folders_cmd(self, event):
+        """View or manage your MAX custom chat folders. Usage: .folders [create|delete] [title|id]"""
+        if not event.is_self:
+            return
+
+        args = event.args
+        if not args:
+            await event.edit("⏳ Получаю список ваших папок в MAX...")
+            try:
+                resp = await self.client.sync_folders(0)
+                folders = resp.get("folders") or []
+                if not folders:
+                    await event.edit("📁 **Папки MAX**\nУ вас нет настроенных папок чатов.")
+                    return
+
+                lines = ["📁 **Ваши папки в MAX**:\n"]
+                for f in folders:
+                    folder_id = f.get("id")
+                    title = f.get("title", "Без названия")
+                    include_count = len(f.get("include") or [])
+                    lines.append(f"- **{title}** (ID: `{folder_id}`) — `{include_count}` чатов")
+                await event.edit("\n".join(lines))
+            except Exception as e:
+                await event.edit(f"❌ Не удалось получить папки: {e}")
+            return
+
+        subcmd = args[0].lower()
+        if subcmd == "create":
+            if len(args) < 2:
+                await event.edit("❌ Использование: .folders create <название>")
+                return
+            title = " ".join(args[1:])
+            await event.edit(f"⏳ Создаю папку `{title}` в MAX...")
+            try:
+                import uuid
+                folder_id = str(uuid.uuid4())[:8]
+                await self.client.create_update_folder(folder_id, title)
+                await event.edit(f"✅ Папка `{title}` (ID: `{folder_id}`) успешно создана в вашем приложении MAX!")
+            except Exception as e:
+                await event.edit(f"❌ Не удалось создать папку: {e}")
+        elif subcmd == "delete":
+            if len(args) < 2:
+                await event.edit("❌ Использование: .folders delete <id_папки>")
+                return
+            folder_id = args[1]
+            await event.edit(f"⏳ Удаляю папку `{folder_id}` из MAX...")
+            try:
+                await self.client.delete_folders([folder_id])
+                await event.edit(f"✅ Папка `{folder_id}` успешно удалена из вашего приложения MAX!")
+            except Exception as e:
+                await event.edit(f"❌ Не удалось удалить папку: {e}")
+        else:
+            await event.edit("❌ Неизвестная подкоманда. Использование: .folders [create|delete] [название|id]")
+
+    @command(name="maxdel", prefix=".")
+    async def maxdel_cmd(self, event):
+        """View or schedule MAX account deletion. Usage: .maxdel [schedule|cancel]"""
+        if not event.is_self:
+            return
+
+        args = event.args
+        if not args:
+            await event.edit("⏳ Получаю информацию об удалении аккаунта MAX...")
+            try:
+                resp = await self.client.get_account_deletion_time()
+                timer = resp.get("deleteTime")
+                if timer:
+                    await event.edit(f"⚠️ **Удаление аккаунта MAX**\nВаш аккаунт запланирован к удалению в: `{timer}`")
+                else:
+                    await event.edit("✅ **Удаление аккаунта MAX**\nАвтоматическое удаление аккаунта не запланировано.")
+            except Exception as e:
+                await event.edit(f"❌ Не удалось получить данные: {e}")
+            return
+
+        subcmd = args[0].lower()
+        if subcmd == "schedule":
+            await event.edit("⏳ Планирую автоматическое удаление аккаунта MAX...")
+            try:
+                await self.client.request_account_deletion(delete=True)
+                await event.edit("⚠️ **Аккаунт MAX запланирован к удалению!**\nВы можете отменить это действие с помощью `.maxdel cancel`.")
+            except Exception as e:
+                await event.edit(f"❌ Не удалось запланировать удаление: {e}")
+        elif subcmd == "cancel":
+            await event.edit("⏳ Отменяю запланированное удаление аккаунта MAX...")
+            try:
+                await self.client.request_account_deletion(delete=False)
+                await event.edit("✅ **Удаление аккаунта MAX успешно отменено!** ваш профиль в полной безопасности.")
+            except Exception as e:
+                await event.edit(f"❌ Не удалось отменить удаление: {e}")
+
+    @command(name="profile", prefix=".")
+    async def profile_cmd(self, event):
+        """View or manage your MAX profile details.
+        Usage:
+          .profile - View current profile details.
+          .profile name <first_name> [last_name] - Update first and last names.
+          .profile bio <description> - Update profile bio/description.
+          .profile username <username> - Update username/link.
+          .profile avatar <url_or_path> - Update profile picture from url, local file path, or by replying to a photo message.
+        """
+        if not event.is_self:
+            return
+
+        import maxlib.media
+
+        prefix = self.client.plugin_manager.get_prefix()
+        args = event.args
+
+        if not args:
+            await event.edit(f"⏳ {self.t('profile.fetching')}")
+            try:
+                users = await self.client.get_user_entities([self.client.viewer_id])
+                if not users:
+                    await event.edit("❌ Profile not found.")
+                    return
+                user = users[0]
+                first_name = user.raw.get("firstName") or ""
+                last_name = user.raw.get("lastName") or ""
+                username = user.raw.get("link") or user.raw.get("username") or ""
+                bio = user.raw.get("description") or ""
+
+                response = (
+                    "👤 **Ваш профиль MAX**\n\n"
+                    if self.client.i18n.get_lang() == "ru"
+                    else "👤 **Your MAX Profile**\n\n"
+                )
+                response += f"- **Имя**: {first_name}\n" if self.client.i18n.get_lang() == "ru" else f"- **First Name**: {first_name}\n"
+                response += f"- **Фамилия**: {last_name}\n" if self.client.i18n.get_lang() == "ru" else f"- **Last Name**: {last_name}\n"
+                response += f"- **Имя пользователя**: @{username}\n" if self.client.i18n.get_lang() == "ru" else f"- **Username**: @{username}\n"
+                response += f"- **О себе**: {bio}\n" if self.client.i18n.get_lang() == "ru" else f"- **Bio**: {bio}\n"
+
+                await event.edit(response)
+            except Exception as e:
+                await event.edit(f"❌ Error: {e}")
+            return
+
+        subcmd = args[0].lower()
+
+        if subcmd == "name":
+            if len(args) < 2:
+                usage = (
+                    f"❌ Использование: {prefix}profile name <имя> [фамилия]"
+                    if self.client.i18n.get_lang() == "ru"
+                    else f"❌ Usage: {prefix}profile name <first_name> [last_name]"
+                )
+                await event.edit(usage)
+                return
+            first_name = args[1]
+            last_name = " ".join(args[2:]) if len(args) > 2 else ""
+            await event.edit(f"⏳ {self.t('profile.updating')}")
+            try:
+                await self.client.update_profile(first_name=first_name, last_name=last_name)
+                await event.edit(f"✅ {self.t('profile.updated')}")
+            except Exception as e:
+                await event.edit(f"❌ Error: {e}")
+
+        elif subcmd in {"bio", "desc", "description"}:
+            parts = event.args_raw.split(maxsplit=1)
+            bio_text = parts[1].strip() if len(parts) > 1 else ""
+            await event.edit(f"⏳ {self.t('profile.updating')}")
+            try:
+                await self.client.update_profile(bio=bio_text)
+                await event.edit(f"✅ {self.t('profile.updated')}")
+            except Exception as e:
+                await event.edit(f"❌ Error: {e}")
+
+        elif subcmd in {"username", "link"}:
+            if len(args) < 2:
+                usage = (
+                    f"❌ Использование: {prefix}profile username <юзернейм>"
+                    if self.client.i18n.get_lang() == "ru"
+                    else f"❌ Usage: {prefix}profile username <username>"
+                )
+                await event.edit(usage)
+                return
+            username = args[1].strip()
+            await event.edit(f"⏳ {self.t('profile.updating')}")
+            try:
+                await self.client.update_profile(username=username)
+                await event.edit(f"✅ {self.t('profile.updated')}")
+            except Exception as e:
+                await event.edit(f"❌ Error: {e}")
+
+        elif subcmd in {"avatar", "photo", "pic"}:
+            file_bytes = None
+            filename = "avatar.jpg"
+
+            replied = event.replied_message
+            if replied:
+                attachment = maxlib.media.supported_download_attachment_from_message(replied)
+                if attachment is not None:
+                    await event.edit(f"⏳ {self.t('profile.avatar_updating')}")
+                    try:
+                        file_bytes, filename = await self.client.download_attachment_content(
+                            attachment=attachment,
+                            chat_id=event.chat_id,
+                            message_id=event.reply_msg_id,
+                        )
+                    except Exception as e:
+                        await event.edit(f"❌ Error downloading replied attachment: {e}")
+                        return
+
+            if file_bytes is None:
+                if len(args) < 2:
+                    usage = (
+                        f"❌ Использование: {prefix}profile avatar <ссылка_или_путь>"
+                        if self.client.i18n.get_lang() == "ru"
+                        else f"❌ Usage: {prefix}profile avatar <url_or_filepath>"
+                    )
+                    await event.edit(usage)
+                    return
+                parts = event.args_raw.split(maxsplit=1)
+                target = parts[1].strip() if len(parts) > 1 else ""
+                if not target:
+                    usage = (
+                        f"❌ Использование: {prefix}profile avatar <ссылка_или_путь>"
+                        if self.client.i18n.get_lang() == "ru"
+                        else f"❌ Usage: {prefix}profile avatar <url_or_filepath>"
+                    )
+                    await event.edit(usage)
+                    return
+                await event.edit(f"⏳ {self.t('profile.avatar_updating')}")
+                try:
+                    file_bytes, filename = await maxlib.media.fetch_media_source(target)
+                except Exception as e:
+                    await event.edit(f"❌ Error fetching media source: {e}")
+                    return
+
+            try:
+                await self.client.update_avatar(file_bytes, filename)
+                await event.edit(f"✅ {self.t('profile.avatar_updated')}")
+            except Exception as e:
+                await event.edit(f"❌ Error: {e}")
+
+        else:
+            usage = (
+                f"ℹ️ **Доступные команды**:\n"
+                f"- `{prefix}profile` — просмотр профиля\n"
+                f"- `{prefix}profile name <имя> [фамилия]` — изменить имя\n"
+                f"- `{prefix}profile bio <о себе>` — изменить описание\n"
+                f"- `{prefix}profile username <юзернейм>` — изменить ссылку\n"
+                f"- `{prefix}profile avatar <ссылка/путь>` (или ответ на фото) — обновить аватар"
+                if self.client.i18n.get_lang() == "ru"
+                else f"ℹ️ **Available commands**:\n"
+                     f"- `{prefix}profile` — view profile\n"
+                     f"- `{prefix}profile name <first> [last]` — change name\n"
+                     f"- `{prefix}profile bio <text>` — change description\n"
+                     f"- `{prefix}profile username <link>` — change username\n"
+                     f"- `{prefix}profile avatar <url/path>` (or reply) — update avatar"
+            )
+            await event.edit(usage)

@@ -67,5 +67,10 @@
   "spam.halted": "Спам остановлен: {error}",
   "spam.sending": "Spam\nОтправляю сообщений: {count}...",
   "spam.sent": "Успешно отправлено сообщений: {count}.",
-  "spam.usage": "Использование: {prefix}spam count text"
+  "spam.usage": "Использование: {prefix}spam count text",
+  "profile.fetching": "Получаю информацию о профиле...",
+  "profile.updated": "Профиль успешно обновлен!",
+  "profile.updating": "Обновляю профиль...",
+  "profile.avatar_updating": "Загружаю и обновляю аватар...",
+  "profile.avatar_updated": "Аватар успешно изменен!"
 }

@@ -30,7 +30,11 @@ Keep `session.json` private. It contains the account token and device data.
 |-- maxlib/                   # Reusable MAX library
 |   |-- client.py             # Async websocket client
 |   |-- protocol.py           # Opcodes and payload builders
+|   |-- errors.py             # Protocol exception types
+|   |-- session.py            # MAX web session parsing and persistence
 |   |-- messages.py           # Raw update/reply parsing
+|   |-- events.py             # Reusable incoming update wrappers
+|   |-- media.py              # Media source/download helpers
 |   |-- formatting.py         # MAX elements renderer
 |   |-- storage.py            # JSON database
 |   `-- paths.py              # Project-relative paths
@@ -120,9 +124,74 @@ MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
 Useful APIs:
 
 - `maxlib.client.MaxClient`
+- `maxlib.session.load_session`
+- `maxlib.session.session_from_local_storage`
 - `maxlib.protocol.send_message_payload`
+- `maxlib.protocol.reply_message_payload`
+- `maxlib.protocol.reply_link`
 - `maxlib.protocol.edit_message_payload`
+- `maxlib.protocol.message_body`
+- `maxlib.protocol.photo_attachment`
+- `maxlib.protocol.file_attachment`
+- `maxlib.protocol.websocket_request`
+- `maxlib.protocol.WebSocketRequest`
+- `maxlib.protocol.request_from_payload_builder`
+- `maxlib.protocol.ping_request`
+- `maxlib.protocol.send_message_request`
+- `maxlib.protocol.reply_message_request`
+- `maxlib.protocol.edit_message_request`
+- `maxlib.protocol.photo_upload_request`
+- `maxlib.protocol.video_upload_request`
+- `maxlib.protocol.file_upload_request`
+- `maxlib.protocol.video_sources_request`
+- `maxlib.protocol.file_download_request`
+- `maxlib.protocol.resolve_link_request`
+- `maxlib.protocol.update_draft_request`
+- `maxlib.protocol.update_presence_request`
+- `maxlib.protocol.member_mgmt_request`
+- request factories for auth, comments, reactions, folders, stickers, media stats,
+  organizations, banners, and polls
+- `maxlib.protocol.parse_websocket_frame`
+- `maxlib.protocol.WebSocketFrame`
+- `maxlib.protocol.ping_payload`
+- `maxlib.protocol.new_message_ack_frame`
+- `maxlib.protocol.new_message_ack_frame_from_update`
+- `maxlib.errors.MaxProtocolError`
+- `maxlib.errors.protocol_error_from_frame`
+- `maxlib.messages.Message`
+- `maxlib.messages.Attachment`
+- `maxlib.messages.Reaction`
+- `maxlib.messages.Poll`
+- `maxlib.messages.UpdatePayload`
+- `maxlib.messages.update_payload_from_update`
+- `maxlib.messages.message_object_from_update`
+- `maxlib.messages.message_from_update`
+- `maxlib.messages.chat_id_from_update`
+- `maxlib.messages.message_attachment_objects`
+- `maxlib.messages.message_reactions`
+- `maxlib.messages.message_poll`
+- `maxlib.links.parse_link`
+- `maxlib.links.chat_id_from_link`
+- `maxlib.links.message_id_from_link`
+- `maxlib.links.invite_token_from_link`
+- `maxlib.entities.User`
+- `maxlib.entities.Chat`
+- `maxlib.entities.Organization`
+- `maxlib.entities.users_from_response`
+- `maxlib.entities.chats_from_response`
+- `maxlib.client.MaxClient.get_user_entities`
+- `maxlib.client.MaxClient.get_common_chat_entities`
+- `maxlib.client.MaxClient.get_organization_entities`
+- `maxlib.client.MaxClient.get_chat_history_messages`
+- `maxlib.events.UpdateEvent`
+- `maxlib.events.MessageUpdate`
+- `maxlib.events.event_from_update`
+- `maxlib.events.event_type_name`
 - `maxlib.messages.replied_message`
+- `maxlib.media.fetch_media_source`
+- `maxlib.media.download_target_from_attachment`
+- `maxlib.media.download_url_from_response`
+- `maxlib.media.save_download`
 - `maxlib.formatting.render_message_content`
 - `maxlib.storage.JsonDatabase`
 
