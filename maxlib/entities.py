@@ -23,17 +23,40 @@ class User:
             return display_name
 
         parts = []
-        for key in ("firstName", "lastName"):
-            value = self.raw.get(key)
+        for value in (self.first_name, self.last_name):
             if isinstance(value, str) and value:
                 parts.append(value)
         return " ".join(parts)
+
+    @property
+    def first_name(self) -> str:
+        """Returns the first name if present."""
+        first_name = self.raw.get("firstName") or self.raw.get("first_name")
+        return first_name if isinstance(first_name, str) else ""
+
+    @property
+    def last_name(self) -> str:
+        """Returns the last name if present."""
+        last_name = self.raw.get("lastName") or self.raw.get("last_name")
+        return last_name if isinstance(last_name, str) else ""
 
     @property
     def username(self) -> str | None:
         """Returns the username/login if present."""
         username = self.raw.get("username") or self.raw.get("login") or self.raw.get("nickname")
         return username if isinstance(username, str) else None
+
+    @property
+    def link(self) -> str | None:
+        """Returns the public profile link slug if present."""
+        link = self.raw.get("link") or self.username
+        return link if isinstance(link, str) else None
+
+    @property
+    def bio(self) -> str:
+        """Returns the profile bio/description if present."""
+        bio = self.raw.get("description") or self.raw.get("bio") or self.raw.get("about")
+        return bio if isinstance(bio, str) else ""
 
     @property
     def is_bot(self) -> bool:

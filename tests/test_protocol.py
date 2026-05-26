@@ -194,8 +194,8 @@ class ProtocolPayloadTest(unittest.TestCase):
             maxlib.protocol.send_message_payload("chat", "hello", cid=-1),
         )
         self.assertEqual(
-            maxlib.protocol.reply_message_request("chat", "msg", "hello").payload,
-            maxlib.protocol.reply_message_payload("chat", "msg", "hello"),
+            maxlib.protocol.reply_message_request("chat", "msg", "hello", cid=-2).payload,
+            maxlib.protocol.reply_message_payload("chat", "msg", "hello", cid=-2),
         )
         self.assertEqual(
             maxlib.protocol.edit_message_request("chat", "msg", "hello").payload,
@@ -667,7 +667,7 @@ class ProtocolPayloadTest(unittest.TestCase):
             {
                 "chatId": "chat1",
                 "messageId": "msg1",
-                "reaction": {"reactionType": "EMOJI", "id": "thumbsup"},
+                "reaction": {"reactionType": "EMOJI", "id": "👍"},
             },
         )
         self.assertEqual(
@@ -705,6 +705,10 @@ class ProtocolPayloadTest(unittest.TestCase):
         self.assertEqual(
             maxlib.protocol.get_chat_reactions_payload(["chat1"]),
             {"chatIds": ["chat1"]},
+        )
+        self.assertEqual(
+            maxlib.protocol.set_chat_reactions_payload("chat1", True, 2, ["like", "love"]),
+            {"chatId": "chat1", "value": True, "count": 2, "reactionIds": ["👍", "❤️"], "included": True},
         )
         self.assertEqual(
             maxlib.protocol.manage_sticker_sets_payload("RECENT", ["sticker1"]),
@@ -803,6 +807,19 @@ class ProtocolPayloadTest(unittest.TestCase):
         self.assertEqual(
             maxlib.protocol.typing_request("c1").opcode,
             maxlib.protocol.OPCODE_TYPING,
+        )
+
+    def test_normalize_reaction_id_uses_max_emoji_ids(self) -> None:
+        self.assertEqual(maxlib.protocol.normalize_reaction_id("like"), "👍")
+        self.assertEqual(maxlib.protocol.normalize_reaction_id("thumbsup"), "👍")
+        self.assertEqual(maxlib.protocol.normalize_reaction_id("❤️"), "❤️")
+        self.assertEqual(maxlib.protocol.normalize_reaction_id("love"), "❤️")
+        self.assertEqual(maxlib.protocol.normalize_reaction_id("😂"), "🤣")
+        self.assertEqual(maxlib.protocol.normalize_reaction_id("100"), "💯")
+        self.assertEqual(maxlib.protocol.normalize_reaction_id("custom"), "custom")
+        self.assertEqual(
+            maxlib.protocol.add_reaction_payload("chat", "msg", "like")["reaction"]["id"],
+            "👍",
         )
 
     def test_update_profile(self):

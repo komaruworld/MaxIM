@@ -78,6 +78,11 @@ class Reaction:
         """Returns whether the current viewer selected this reaction."""
         return bool(self.raw.get("selected") or self.raw.get("own") or self.raw.get("chosen"))
 
+    @property
+    def is_selected(self) -> bool:
+        """Returns whether the current viewer selected this reaction."""
+        return self.selected
+
 
 @dataclasses.dataclass(frozen=True)
 class Poll:

@@ -1,8 +1,25 @@
-from userbot import utils
 from userbot.manager import Module, command, SETTINGS_NS
+
+
+def _first_doc_line(value):
+    if not value:
+        return ""
+    return value.strip().splitlines()[0].strip()
+
 
 class HelpModule(Module):
     """Provides a dynamic help directory of all loaded modules and commands."""
+
+    def _translated_description(self, key, fallback=""):
+        lang = self.client.i18n.get_lang()
+        packs = self.client.i18n._packs
+        value = packs.get(lang, {}).get(key)
+        if value is None and lang != "ru":
+            value = packs.get("en", {}).get(key)
+        if value is None:
+            value = fallback
+        return _first_doc_line(value) or self.t("common.no_description")
+
     @command(name="help", prefix=".")
     async def help_cmd(self, event):
         if not event.is_self:
@@ -21,11 +38,13 @@ class HelpModule(Module):
             full_cmd = f"{prefix}{target}"
             method = manager.command_registry.get(full_cmd)
             if method:
-                doc = method.__doc__ or self.t("common.no_description")
+                desc_key = f"help.desc.{target}"
+                doc = self._translated_description(desc_key, method.__doc__)
+
                 response = (
                     self.t("help.command", command=prefix + target)
                     + "\n"
-                    + f"📝 {self.t('help.details')}: {doc.strip()}"
+                    + f"📝 {self.t('help.details')}: {doc}"
                 )
                 await event.edit(response)
                 return
@@ -43,9 +62,12 @@ class HelpModule(Module):
             if mod_class in disabled_modules:
                 continue
             mod_name = mod_class.replace("Module", "")
-            mod_doc = mod.__doc__ or self.t("common.no_description")
+
+            desc_key = f"help.desc.{mod_name.lower()}"
+            mod_doc = self._translated_description(desc_key, mod.__doc__)
+
             response_lines.append(
-                f"📦 {mod_name} — {mod_doc.strip()}"
+                f"📦 {mod_name} — {mod_doc}"
             )
 
             # Find commands registered by this module

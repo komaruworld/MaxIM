@@ -280,18 +280,32 @@ class ClientHelpersTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(organization_ids, ["org1"])
             return {"organizations": [{"organizationId": "org1", "name": "Org"}]}
 
+        async def sync_folders(sync_time):
+            self.assertEqual(sync_time, 0)
+            return {"folders": [{"folderId": "folder1", "title": "Folder"}]}
+
+        async def get_folders(folder_ids):
+            self.assertEqual(folder_ids, ["folder1"])
+            return {"payload": {"folders": [{"id": "folder1", "title": "Folder"}]}}
+
         client.get_user_info = get_user_info
         client.get_common_chats = get_common_chats
         client.get_organizations = get_organizations
+        client.sync_folders = sync_folders
+        client.get_folders = get_folders
 
         users = await client.get_user_entities(["u1"])
         chats = await client.get_common_chat_entities(["u1"], marker="m", count=1)
         organizations = await client.get_organization_entities(["org1"])
+        synced_folders = await client.sync_folder_entities(0)
+        fetched_folders = await client.get_folder_entities(["folder1"])
 
         self.assertIsInstance(users[0], maxlib.entities.User)
         self.assertEqual(users[0].id, "u1")
         self.assertEqual(chats[0].id, "c1")
         self.assertEqual(organizations[0].id, "org1")
+        self.assertEqual(synced_folders[0].id, "folder1")
+        self.assertEqual(fetched_folders[0].title, "Folder")
 
     async def test_resolve_link_entity_prefers_chat_then_user(self) -> None:
         client = maxlib.client.MaxClient("token", "viewer", "device")

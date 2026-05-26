@@ -206,17 +206,16 @@ class SettingsModule(Module):
         if not args:
             await event.edit("⏳ Получаю список ваших папок в MAX...")
             try:
-                resp = await self.client.sync_folders(0)
-                folders = resp.get("folders") or []
+                folders = await self.client.sync_folder_entities(0)
                 if not folders:
                     await event.edit("📁 **Папки MAX**\nУ вас нет настроенных папок чатов.")
                     return
 
                 lines = ["📁 **Ваши папки в MAX**:\n"]
-                for f in folders:
-                    folder_id = f.get("id")
-                    title = f.get("title", "Без названия")
-                    include_count = len(f.get("include") or [])
+                for folder in folders:
+                    folder_id = folder.id
+                    title = folder.title or "Без названия"
+                    include_count = len(folder.included_chat_ids)
                     lines.append(f"- **{title}** (ID: `{folder_id}`) — `{include_count}` чатов")
                 await event.edit("\n".join(lines))
             except Exception as e:
@@ -313,10 +312,10 @@ class SettingsModule(Module):
                     await event.edit("❌ Profile not found.")
                     return
                 user = users[0]
-                first_name = user.raw.get("firstName") or ""
-                last_name = user.raw.get("lastName") or ""
-                username = user.raw.get("link") or user.raw.get("username") or ""
-                bio = user.raw.get("description") or ""
+                first_name = user.first_name
+                last_name = user.last_name
+                username = user.link or ""
+                bio = user.bio
 
                 response = (
                     "👤 **Ваш профиль MAX**\n\n"
@@ -381,6 +380,15 @@ class SettingsModule(Module):
                 await event.edit(f"❌ Error: {e}")
 
         elif subcmd in {"avatar", "photo", "pic"}:
+            if len(args) > 1 and args[1].lower() in {"clear", "remove", "delete", "-"}:
+                await event.edit(f"⏳ {self.t('profile.avatar_updating')}")
+                try:
+                    await self.client.update_profile(avatar_type="PRESET_AVATAR")
+                    await event.edit(f"✅ {self.t('profile.avatar_updated')}")
+                except Exception as e:
+                    await event.edit(f"❌ Error: {e}")
+                return
+
             file_bytes = None
             filename = "avatar.jpg"
 
@@ -431,6 +439,20 @@ class SettingsModule(Module):
             except Exception as e:
                 await event.edit(f"❌ Error: {e}")
 
+        elif subcmd == "raw":
+            await event.edit(f"⏳ {self.t('profile.fetching')}")
+            try:
+                users = await self.client.get_user_entities([self.client.viewer_id])
+                if not users:
+                    await event.edit("❌ Profile not found.")
+                    return
+                user = users[0]
+                import json
+                raw_json = json.dumps(user.raw, indent=2, ensure_ascii=False)
+                await event.edit(f"👤 **Raw Profile JSON**:\n```json\n{raw_json}\n```")
+            except Exception as e:
+                await event.edit(f"❌ Error: {e}")
+
         else:
             usage = (
                 f"ℹ️ **Доступные команды**:\n"
@@ -438,13 +460,17 @@ class SettingsModule(Module):
                 f"- `{prefix}profile name <имя> [фамилия]` — изменить имя\n"
                 f"- `{prefix}profile bio <о себе>` — изменить описание\n"
                 f"- `{prefix}profile username <юзернейм>` — изменить ссылку\n"
-                f"- `{prefix}profile avatar <ссылка/путь>` (или ответ на фото) — обновить аватар"
+                f"- `{prefix}profile avatar <ссылка/путь>` (или ответ на фото) — обновить аватар\n"
+                f"- `{prefix}profile avatar clear` — сбросить аватар\n"
+                f"- `{prefix}profile raw` — просмотр сырых данных JSON"
                 if self.client.i18n.get_lang() == "ru"
                 else f"ℹ️ **Available commands**:\n"
                      f"- `{prefix}profile` — view profile\n"
                      f"- `{prefix}profile name <first> [last]` — change name\n"
                      f"- `{prefix}profile bio <text>` — change description\n"
                      f"- `{prefix}profile username <link>` — change username\n"
-                     f"- `{prefix}profile avatar <url/path>` (or reply) — update avatar"
+                     f"- `{prefix}profile avatar <url/path>` (or reply) — update avatar\n"
+                     f"- `{prefix}profile avatar clear` — reset avatar\n"
+                     f"- `{prefix}profile raw` — view raw JSON data"
             )
             await event.edit(usage)

@@ -129,6 +129,7 @@ class MessageParsingTest(unittest.TestCase):
         self.assertEqual(reactions[0].type, "EMOJI")
         self.assertEqual(reactions[0].count, 2)
         self.assertTrue(reactions[0].selected)
+        self.assertTrue(reactions[0].is_selected)
         self.assertEqual(reactions[1].id, "fire")
         self.assertFalse(reactions[1].selected)
         self.assertEqual(message.reactions, reactions)

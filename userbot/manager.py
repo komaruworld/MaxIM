@@ -96,7 +96,7 @@ class PluginManager:
         module_instance = module_class(self.client)
         self.modules.append(module_instance)
         self.rebuild_registry()
-        print(f"  Registered module: {module_class.__name__}")
+        print(f"  \033[94m[INFO]\033[0m Registered module: {module_class.__name__}")
 
     def unload_module(self, module_name, delete_file=False):
         """Unloads a module and optionally deletes its file."""
@@ -264,7 +264,7 @@ class PluginManager:
         if plugins_dir is None:
             plugins_dir = self.loaded_modules_dir
 
-        print("Loading userbot plugins...")
+        print("\033[94m[INFO]\033[0m Loading userbot plugins...")
         import sys
         if str(plugins_dir) not in sys.path:
             sys.path.insert(0, str(plugins_dir.parent))
@@ -282,10 +282,10 @@ class PluginManager:
                             # Re-add to lists silently during startup
                             self.register_module(cls)
                 except Exception as e:
-                    print(f"Error loading plugin file '{file}': {e}")
+                    print(f"\033[91m[ERROR]\033[0m Error loading plugin file '{file}': {e}")
 
         self.rebuild_registry()
-        print(f"Plugins loading finished! Loaded {len(self.modules)} modules.")
+        print(f"\033[92m[SUCCESS]\033[0m Plugins loading finished! Loaded {len(self.modules)} modules.")
 
     async def dispatch(self, event):
         """Dispatches an MessageEvent. Checks blacklists, matches prefixes and maps custom aliases."""

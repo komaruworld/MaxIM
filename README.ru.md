@@ -151,6 +151,7 @@ MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
 - `maxlib.protocol.member_mgmt_request`
 - request-фабрики для auth, comments, reactions, folders, stickers, media stats,
   organizations, banners и polls
+- `maxlib.protocol.normalize_reaction_id`
 - `maxlib.protocol.parse_websocket_frame`
 - `maxlib.protocol.WebSocketFrame`
 - `maxlib.protocol.ping_payload`
@@ -177,11 +178,15 @@ MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
 - `maxlib.entities.User`
 - `maxlib.entities.Chat`
 - `maxlib.entities.Organization`
+- `maxlib.entities.Folder`
 - `maxlib.entities.users_from_response`
 - `maxlib.entities.chats_from_response`
+- `maxlib.entities.folders_from_response`
 - `maxlib.client.MaxClient.get_user_entities`
 - `maxlib.client.MaxClient.get_common_chat_entities`
 - `maxlib.client.MaxClient.get_organization_entities`
+- `maxlib.client.MaxClient.sync_folder_entities`
+- `maxlib.client.MaxClient.get_folder_entities`
 - `maxlib.client.MaxClient.get_chat_history_messages`
 - `maxlib.events.UpdateEvent`
 - `maxlib.events.MessageUpdate`

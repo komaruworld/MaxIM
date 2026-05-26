@@ -103,24 +103,24 @@ class MaxClient:
         else:
             connect_args["extra_headers"] = headers
 
-        print(f"Connecting to MAX WebSocket at {self.ws_url}...")
+        print(f"\033[94m[INFO]\033[0m Connecting to MAX WebSocket at {self.ws_url}...")
         self.ws = await websockets.connect(self.ws_url, **connect_args)
-        print("WebSocket connected successfully!")
+        print("\033[92m[SUCCESS]\033[0m WebSocket connected successfully!")
 
     async def authenticate(self) -> None:
         """Runs MAX device handshake and token authentication."""
-        print("Sending device handshake...")
+        print("\033[94m[INFO]\033[0m Sending device handshake...")
         await self.send_request(
             maxlib.protocol.handshake_request(
                 device_id=self.device_id,
                 user_agent=DEFAULT_USER_AGENT,
             ),
         )
-        print("Handshake approved by server!")
+        print("\033[92m[SUCCESS]\033[0m Handshake approved by server!")
 
-        print("Authenticating session token...")
+        print("\033[94m[INFO]\033[0m Authenticating session token...")
         await self.send_request(maxlib.protocol.auth_request(self.token))
-        print("Successfully authenticated!")
+        print("\033[92m[SUCCESS]\033[0m Successfully authenticated!")
         self.start_time = time.time()
 
     async def ping(self, request_time: int | float = 0) -> Any:
@@ -561,9 +561,19 @@ class MaxClient:
         """Retrieves and syncs folders configurations via OPCODE_SYNC_FOLDERS."""
         return await self.send_request(maxlib.protocol.sync_folders_request(sync_time))
 
+    async def sync_folder_entities(self, sync_time: int | float) -> list[maxlib.entities.Folder]:
+        """Retrieves and syncs folders as `Folder` wrappers."""
+        response = await self.sync_folders(sync_time)
+        return maxlib.entities.folders_from_response(response) if isinstance(response, dict) else []
+
     async def get_folders(self, folder_ids: list[str]) -> Any:
         """Retrieves custom folders details via OPCODE_GET_FOLDERS."""
         return await self.send_request(maxlib.protocol.get_folders_request(folder_ids))
+
+    async def get_folder_entities(self, folder_ids: list[str]) -> list[maxlib.entities.Folder]:
+        """Retrieves custom folders as `Folder` wrappers."""
+        response = await self.get_folders(folder_ids)
+        return maxlib.entities.folders_from_response(response) if isinstance(response, dict) else []
 
     async def create_update_folder(
         self,
@@ -840,21 +850,21 @@ class MaxClient:
                 reader_task = asyncio.create_task(self._listen_loop())
                 try:
                     await self.authenticate()
-                    print("[MAX] Client is authenticated and listening.")
+                    print("\033[92m[SUCCESS]\033[0m Client is authenticated and listening.")
                     await reader_task
                 except Exception as error:
-                    print(f"[MAX] Auth/listen error: {error}")
+                    print(f"\033[91m[ERROR]\033[0m Auth/listen error: {error}")
                     reader_task.cancel()
                     raise
             except (websockets.exceptions.ConnectionClosed, OSError) as error:
-                print(f"\n[MAX] WebSocket connection lost: {error}")
+                print(f"\n\033[93m[WARN]\033[0m WebSocket connection lost: {error}")
             except asyncio.CancelledError:
                 break
             except Exception as error:
-                print(f"\n[MAX] Unexpected error: {error}")
+                print(f"\n\033[91m[ERROR]\033[0m Unexpected error: {error}")
 
             if self.is_running:
-                print("[MAX] Reconnecting in 3 seconds...")
+                print("\033[93m[WARN]\033[0m Reconnecting in 3 seconds...")
                 self._fail_pending_requests()
                 await asyncio.sleep(3)
 
