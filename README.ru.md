@@ -1,161 +1,129 @@
-# MaxIM Userbot
+# MaxIM
 
-MaxIM Userbot - асинхронный Python-юзербот для `web.max.ru`. Он подключается к WebSocket API MAX с токеном браузерной сессии, слушает командные сообщения вашего аккаунта и редактирует или отправляет сообщения через небольшую систему плагинов.
+Минимальный Python-юзербот и отдельная библиотека MAX-протокола для `web.max.ru`.
 
-> Не публикуйте `session.json`. В нем хранится токен аккаунта, viewer ID и device ID, которые используются для авторизации юзербота.
+Проект разделен на два слоя:
+
+- `maxlib/` - переиспользуемая библиотека для MAX websocket/protocol.
+- `userbot/` - менеджер команд, плагины, языки и runtime-приложение.
+
+Не публикуйте `session.json`. В нем лежат токен аккаунта и данные устройства.
 
 ## Возможности
 
-- WebSocket-клиент с автоматическим переподключением.
-- Извлечение сессии из уже авторизованной вкладки Chromium через Playwright CDP.
-- Автоматическая загрузка встроенных плагинов из `userbot/plugins`.
-- Загрузка внешних модулей во время работы из `userbot/loaded_modules`.
-- JSON-база настроек в `userbot_db.json`.
-- Интерфейсные строки на русском и английском.
-- Настраиваемый префикс команд, алиасы, blacklist, включение и отключение модулей/команд.
-- Буфер runtime-логов в памяти.
+- Async MAX websocket client с переподключением.
+- Небольшой TDLib-like слой `maxlib` для payload, parsing, formatting, storage и paths.
+- Плагины команд для userbot.
+- Русский и английский языки.
+- Форматирование MAX через `elements`, без видимых HTML/Markdown тегов.
+- Локальная JSON-база runtime-состояния.
 
-## Структура проекта
+## Структура
 
 ```text
 .
-|-- run.py                    # Основная точка входа юзербота
-|-- save_session.py           # Извлекает данные сессии MAX из Chromium
-|-- requirements.txt          # Python-зависимости
+|-- AGENTS.md                 # Правила для агентов и контрибьюторов
+|-- README.md                 # README на английском
+|-- README.ru.md              # README на русском
+|-- run.py                    # Точка входа userbot
+|-- save_session.py           # Извлекает MAX web session через Chromium CDP
+|-- maxlib/                   # Переиспользуемая MAX-библиотека
+|   |-- client.py             # Async websocket client
+|   |-- protocol.py           # Opcodes и payload builders
+|   |-- messages.py           # Parsing raw update/reply
+|   |-- formatting.py         # Renderer MAX elements
+|   |-- storage.py            # JSON database
+|   `-- paths.py              # Пути относительно корня проекта
 `-- userbot/
-    |-- client.py             # WebSocket, авторизация, отправка и редактирование сообщений
-    |-- manager.py            # Загрузка плагинов, реестр команд, настройки
-    |-- events.py             # Обертка над событием сообщения
-    |-- database.py           # JSON key/value база
-    |-- i18n.py               # Загрузчик языковых файлов
-    |-- logging_utils.py      # Буфер логов в памяти
-    |-- lang/                 # Переводы en/ru
-    |-- plugins/              # Встроенные модули
-    `-- loaded_modules/       # Модули, установленные во время работы
-```
-
-## Требования
-
-- Рекомендуется Python 3.10 или новее.
-- Chromium-based браузер, который можно запустить с remote debugging.
-- Активная веб-сессия MAX на `https://web.max.ru`.
-
-Установите зависимости:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+    |-- client.py             # App adapter поверх maxlib
+    |-- manager.py            # Реестр и dispatch плагинов
+    |-- events.py             # Userbot event wrapper
+    |-- i18n.py               # Загрузка языковых файлов
+    |-- lang/                 # ru/en JSON строки
+    `-- plugins/              # Встроенные команды
 ```
 
 ## Быстрый старт
 
-1. Запустите Chromium или Chrome с CDP remote debugging на порту `4223`.
+Запустите Chromium с remote debugging:
 
-   ```bash
-   chromium --remote-debugging-port=4223 --user-data-dir=/tmp/maxim-profile
-   ```
+```bash
+chromium --remote-debugging-port=4223
+```
 
-   Если бинарник называется иначе, используйте `google-chrome`, `chromium-browser` или аналогичную команду для вашей системы.
+Откройте `https://web.max.ru`, войдите в аккаунт и извлеките сессию:
 
-2. Откройте `https://web.max.ru` в этом браузере и войдите в аккаунт.
+```bash
+python3 save_session.py
+```
 
-3. Извлеките сессию в `session.json`.
+Запустите бота:
 
-   ```bash
-   python3 save_session.py
-   ```
+```bash
+python3 run.py
+```
 
-4. Запустите юзербота.
+Команды отправляются с того же MAX-аккаунта. Префикс по умолчанию: `.`.
 
-   ```bash
-   python3 run.py
-   ```
-
-5. Отправляйте команды с того же аккаунта в MAX. По умолчанию используется префикс `.`.
-
-## Встроенные команды
+## Команды
 
 | Команда | Описание |
 | --- | --- |
-| `.help` | Показать загруженные модули и команды. |
-| `.help <command>` | Показать описание одной команды. |
-| `.info` | Показать runtime-информацию: префикс, язык, модули, команды, аптайм. |
-| `.fetch` | Показать карточку состояния аккаунта, бота и системы в стиле neofetch. |
-| `.ping` | Измерить задержку WebSocket и показать аптайм. |
-| `.calc <expression>` | Вычислить простое математическое выражение. |
-| `.crypto` | Получить курсы BTC, ETH, SOL и TON через OKX. |
-| `.weather <city>` | Получить погоду через wttr.in. |
-| `.wiki <query>` | Найти статью в русской Wikipedia и показать краткое описание. |
-| `.spam <count> <text>` | Отправить сообщение несколько раз. |
-| `.loading` | Анимировать прогресс-бар редактированием командного сообщения. |
-| `.typing <text>` | Анимировать набор текста редактированием командного сообщения. |
-| `.logs [level] [limit]` | Показать логи из буфера памяти. |
-| `.clearlogs` | Очистить буфер логов. |
-| `.lang ru\|en` | Переключить язык интерфейса. |
-| `.setprefix <prefix>` | Изменить префикс команд. |
-| `.aliases` | Показать настроенные алиасы. |
-| `.addalias <alias> <command>` | Добавить алиас, например `.addalias p ping`. |
-| `.delalias <alias>` | Удалить алиас. `-c` или `--clear` удаляет все алиасы. |
-| `.blacklist [chat_id]` | Игнорировать команды в чате. Без аргумента используется текущий чат. |
-| `.unblacklist [chat_id]` | Перестать игнорировать команды в чате. |
-| `.blacklistuser <user_id>` | Игнорировать команды от пользователя. |
-| `.unblacklistuser <user_id>` | Перестать игнорировать команды от пользователя. |
-| `.togglemod <module>` | Включить или отключить модуль. |
-| `.togglecmd <command>` | Включить или отключить команду. |
-| `.clearmodule <module>` | Очистить записи БД и disabled-флаги для модуля. |
-| `.cleardb --confirm` | Очистить базу юзербота. |
-| `.loadmod <path_or_url>` / `.lm` | Загрузить внешний Python-модуль. |
-| `.unloadmod <module> [-d]` / `.ulm` | Выгрузить модуль; `-d` также удаляет его файл. |
+| `.help` | Показать модули и команды. |
+| `.help command` | Показать описание одной команды. |
+| `.info` | Показать краткую runtime-информацию. |
+| `.fetch` | Показать состояние аккаунта, бота и системы. |
+| `.ping` | Измерить websocket latency. |
+| `.calc expression` | Посчитать простое математическое выражение. |
+| `.e code` | Выполнить Python-код в контексте бота. |
+| `.e r` | Показать raw JSON сообщения из reply. |
+| `.logs` | Показать runtime-логи из памяти. |
+| `.clearlogs` | Очистить логи. |
+| `.lang ru` / `.lang en` | Переключить язык. |
+| `.aliases` | Показать алиасы. |
+| `.addalias alias command` | Добавить алиас. |
+| `.delalias alias` | Удалить алиас. |
+| `.spam count text` | Отправить текст несколько раз. |
+| `.loadmod path_or_url` / `.lm` | Загрузить Python-модуль. |
+| `.unloadmod module [-d]` / `.ulm` | Выгрузить модуль. |
 | `.ml` | Показать источники загруженных модулей. |
 
-## Конфигурация и состояние
+## maxlib
 
-Runtime-состояние хранится в локальных файлах, которые специально исключены из Git:
+`maxlib` - это отдельный MAX-only слой. Он не знает про плагины userbot.
 
-- `session.json` - авторизационная сессия, извлеченная из `web.max.ru`.
-- `userbot_db.json` - настройки, язык, алиасы, blacklist, отключенные модули и данные модулей.
+Основные API:
+
+- `maxlib.client.MaxClient`
+- `maxlib.protocol.send_message_payload`
+- `maxlib.protocol.edit_message_payload`
+- `maxlib.messages.replied_message`
+- `maxlib.formatting.render_message_content`
+- `maxlib.storage.JsonDatabase`
+
+Новый код протокола MAX должен попадать в `maxlib`, а не в плагины.
+
+## Локальные файлы
+
+Runtime-файлы, которые игнорируются Git:
+
+- `session.json` - auth-сессия MAX.
+- `database.json` - настройки и состояние userbot.
 - `userbot/loaded_modules/*.py` - модули, загруженные во время работы.
 
-Язык по умолчанию - русский. Переключение: `.lang en` или `.lang ru`. Префикс команд по умолчанию - `.`, его можно изменить через `.setprefix`.
+## Разработка
 
-## Создание модуля
+Следуйте `AGENTS.md`. Новый библиотечный код должен придерживаться Google Python Style Guide language rules.
 
-Создайте Python-файл с классом, наследующим `Module`, и пометьте async-методы декоратором `@command`.
+Перед коммитом:
 
-```python
-from userbot.manager import Module, command
-
-
-class ExampleModule(Module):
-    """Example module."""
-
-    @command(name="hello")
-    async def hello_cmd(self, event):
-        """Say hello."""
-        if not event.is_self:
-            return
-
-        await event.edit("Hello from MaxIM Userbot")
+```bash
+python3 -m compileall run.py maxlib userbot
+git diff --check
 ```
 
-Загрузите модуль во время работы:
+Smoke-test загрузки команд:
 
-```text
-.loadmod path/to/example.py
+```bash
+python3 -c 'from userbot.client import UserbotClient; from userbot.manager import PluginManager; c=UserbotClient("t","u","d"); m=PluginManager(c); c.plugin_manager=m; m.load_plugins(); print(sorted(m.command_registry))'
 ```
-
-Внешние модули копируются в `userbot/loaded_modules` и загружаются в текущий процесс.
-
-## Заметки для разработки
-
-- Команды обрабатываются только если входящее командное сообщение отправлено аккаунтом юзербота.
-- Ответы используют легкие HTML-like шаблоны внутри проекта, затем неподдерживаемое форматирование удаляется перед отправкой в MAX.
-- Сетевые модули зависят от внешних сервисов: OKX, wttr.in и Wikipedia.
-- Для корректной остановки используйте `Ctrl+C` или отправьте процессу termination signal.
-
-## Безопасность
-
-- Не коммитьте и не передавайте `session.json`.
-- Загрузка модулей по URL выполняет скачанный Python-код в процессе юзербота. Загружайте только доверенный код.
-- `userbot_db.json` может содержать локальные настройки и идентификаторы; считайте его приватными runtime-данными.
