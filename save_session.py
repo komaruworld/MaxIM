@@ -46,7 +46,7 @@ async def main():
                 "deviceId": device_id
             }
             
-            output_file = "/hdd/max/session.json"
+            output_file = "./session.json"
             with open(output_file, "w", encoding="utf-8") as f:
                 json.dump(session_data, f, indent=2, ensure_ascii=False)
                 
