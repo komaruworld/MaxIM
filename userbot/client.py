@@ -4,7 +4,7 @@ import time
 import websockets
 from userbot.events import MessageEvent
 from userbot.i18n import I18n
-from userbot.utils import JSONDatabase, render_message_content
+from userbot.utils import JSONDatabase, PROJECT_ROOT, render_message_content
 
 class I18nHelper:
     """Helper to handle userbot interface language preferences stored in the database."""
@@ -35,7 +35,7 @@ class UserbotClient:
         self.ws_url = "wss://ws-api.oneme.ru/websocket"
 
         # Core components
-        self.db = JSONDatabase("/hdd/max/database.json")
+        self.db = JSONDatabase(PROJECT_ROOT / "database.json")
         self.i18n = I18n(self.db)
 
         self.ws = None

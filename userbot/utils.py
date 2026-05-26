@@ -6,6 +6,8 @@ import threading
 from pathlib import Path
 import re
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
 def load_session(filepath="session.json"):
     """Loads the userbot session data from a JSON file."""
     if not os.path.exists(filepath):
