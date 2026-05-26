@@ -112,6 +112,27 @@ MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
 | `.aliases` | Show aliases. |
 | `.addalias alias command` | Add an alias. |
 | `.delalias alias` | Remove an alias. |
+| `.settings` | Show active userbot settings. |
+| `.set key value` | Change a userbot setting, such as `prefix` or `spam_delay`. |
+| `.folders` | Show MAX chat folders. |
+| `.folders create title` | Create a MAX chat folder. |
+| `.folders delete id` | Delete a MAX chat folder. |
+| `.maxdel` | Show MAX account deletion status. |
+| `.maxdel schedule` / `.maxdel cancel` | Schedule or cancel MAX account deletion. |
+| `.profile` | Show your MAX profile. |
+| `.profile name first [last]` | Update first and last name. |
+| `.profile bio text` | Update profile description. |
+| `.profile username link` | Update profile link. |
+| `.profile avatar source` | Update avatar from URL, path, or replied media. |
+| `.profile avatar clear` | Reset avatar. |
+| `.react emoji_or_alias` / `.r` | React to the replied message. Aliases like `like`, `love`, `fire`, and `100` are normalized to MAX emoji IDs. |
+| `.react clear` | Remove your reaction from the replied message. |
+| `.react list` | List reactions from the replied message update. |
+| `.photo source` | Send a photo from a URL or local path. |
+| `.video source` | Send a video from a URL or local path. |
+| `.file source` | Send a file from a URL or local path. |
+| `.audio source` | Send audio from a URL or local path. |
+| `.download` | Download media from the replied message into local downloads. |
 | `.spam count text` | Send text repeatedly. |
 | `.loadmod path_or_url` / `.lm` | Load a Python module. |
 | `.unloadmod module [-d]` / `.ulm` | Unload a module. |
@@ -150,7 +171,8 @@ Useful APIs:
 - `maxlib.protocol.update_presence_request`
 - `maxlib.protocol.member_mgmt_request`
 - request factories for auth, comments, reactions, folders, stickers, media stats,
-  organizations, banners, and polls
+  organizations, banners, polls, profile updates, user info, chat history,
+  message deletion, pinning, typing indicators, and chat join
 - `maxlib.protocol.normalize_reaction_id`
 - `maxlib.protocol.parse_websocket_frame`
 - `maxlib.protocol.WebSocketFrame`
@@ -181,15 +203,29 @@ Useful APIs:
 - `maxlib.entities.Folder`
 - `maxlib.entities.users_from_response`
 - `maxlib.entities.chats_from_response`
+- `maxlib.entities.organizations_from_response`
 - `maxlib.entities.folders_from_response`
+- `maxlib.entities.user_from_response`
+- `maxlib.entities.chat_from_response`
 - `maxlib.client.MaxClient.get_user_entities`
 - `maxlib.client.MaxClient.get_common_chat_entities`
 - `maxlib.client.MaxClient.get_organization_entities`
 - `maxlib.client.MaxClient.sync_folder_entities`
 - `maxlib.client.MaxClient.get_folder_entities`
 - `maxlib.client.MaxClient.get_chat_history_messages`
+- `maxlib.client.MaxClient.send_photo`
+- `maxlib.client.MaxClient.send_video`
+- `maxlib.client.MaxClient.send_file`
+- `maxlib.client.MaxClient.send_audio`
+- `maxlib.client.MaxClient.download_attachment_content`
+- `maxlib.client.MaxClient.update_profile`
+- `maxlib.client.MaxClient.update_avatar`
 - `maxlib.events.UpdateEvent`
 - `maxlib.events.MessageUpdate`
+- `maxlib.events.MessageEdit`
+- `maxlib.events.MessageDelete`
+- `maxlib.events.UserTyping`
+- `maxlib.events.UserPresence`
 - `maxlib.events.event_from_update`
 - `maxlib.events.event_type_name`
 - `maxlib.messages.replied_message`
