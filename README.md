@@ -77,6 +77,8 @@ Extract `session.json` first, then start the bot with Docker Compose:
 docker compose up --build -d
 ```
 
+This builds the image locally as `maxim:local`.
+
 Useful commands:
 
 ```bash
@@ -88,10 +90,35 @@ docker compose down
 Compose mounts `session.json` as a Docker secret and stores runtime state in the
 `maxim-data` volume. The image never contains your session token.
 
-You can run a prebuilt image by overriding `MAXIM_IMAGE`:
+### Run the GitLab Registry Image
+
+The CI pipeline publishes images to the GitLab Container Registry:
+
+- commit image: `registry.gitlab.com/komaruworld/maxim:<commit-sha>`
+- latest default-branch image: `registry.gitlab.com/komaruworld/maxim:latest`
+
+Log in if the registry/package is private:
 
 ```bash
-MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
+docker login registry.gitlab.com
+```
+
+Run the latest published image:
+
+```bash
+MAXIM_IMAGE=registry.gitlab.com/komaruworld/maxim:latest docker compose up -d
+```
+
+Or put it in `.env` next to `docker-compose.yml`:
+
+```env
+MAXIM_IMAGE=registry.gitlab.com/komaruworld/maxim:latest
+```
+
+Then start normally:
+
+```bash
+docker compose up -d
 ```
 
 ## Commands
@@ -245,6 +272,7 @@ Ignored runtime files:
 
 - `session.json` - MAX auth session.
 - `database.json` - userbot settings and state.
+- `logs/` - runtime log files.
 - `userbot/loaded_modules/*.py` - runtime-loaded modules.
 
 ## CI/CD
@@ -256,8 +284,14 @@ GitLab CI is configured in `.gitlab-ci.yml`:
 - `build-image` builds and pushes `$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA`.
 - The default branch also publishes `$CI_REGISTRY_IMAGE:latest`.
 
-Deploy from a host that has Docker access. Provide `session.json` either as a
-local file next to the compose file or through your own deployment automation.
+For this repository, the image reference used for deploys is:
+
+```bash
+registry.gitlab.com/komaruworld/maxim:latest
+```
+
+Deploy from a host that has Docker access. Provide `session.json` as a local
+file next to `docker-compose.yml` or through your own deployment automation.
 
 ## Development
 

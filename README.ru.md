@@ -77,6 +77,8 @@ python3 run.py
 docker compose up --build -d
 ```
 
+Эта команда собирает локальный image `maxim:local`.
+
 Полезные команды:
 
 ```bash
@@ -88,10 +90,35 @@ docker compose down
 Compose подключает `session.json` как Docker secret и хранит runtime-состояние в
 volume `maxim-data`. Токен сессии не попадает в image.
 
-Готовый image можно указать через `MAXIM_IMAGE`:
+### Запуск image из GitLab Registry
+
+CI публикует images в GitLab Container Registry:
+
+- image конкретного коммита: `registry.gitlab.com/komaruworld/maxim:<commit-sha>`
+- latest для default branch: `registry.gitlab.com/komaruworld/maxim:latest`
+
+Если registry/package приватный, сначала войдите:
 
 ```bash
-MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
+docker login registry.gitlab.com
+```
+
+Запуск latest image:
+
+```bash
+MAXIM_IMAGE=registry.gitlab.com/komaruworld/maxim:latest docker compose up -d
+```
+
+Или положите значение в `.env` рядом с `docker-compose.yml`:
+
+```env
+MAXIM_IMAGE=registry.gitlab.com/komaruworld/maxim:latest
+```
+
+После этого запускайте обычной командой:
+
+```bash
+docker compose up -d
 ```
 
 ## Команды
@@ -245,6 +272,7 @@ Runtime-файлы, которые игнорируются Git:
 
 - `session.json` - auth-сессия MAX.
 - `database.json` - настройки и состояние userbot.
+- `logs/` - runtime-логи.
 - `userbot/loaded_modules/*.py` - модули, загруженные во время работы.
 
 ## CI/CD
@@ -256,8 +284,14 @@ GitLab CI настроен в `.gitlab-ci.yml`:
 - `build-image` собирает и пушит `$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA`.
 - Для default branch также публикуется `$CI_REGISTRY_IMAGE:latest`.
 
+Для этого репозитория image для деплоя:
+
+```bash
+registry.gitlab.com/komaruworld/maxim:latest
+```
+
 Для деплоя используйте хост с доступом к Docker. `session.json` можно положить
-рядом с compose-файлом или передать через собственную deploy-автоматизацию.
+рядом с `docker-compose.yml` или передать через собственную deploy-автоматизацию.
 
 ## Разработка
 
