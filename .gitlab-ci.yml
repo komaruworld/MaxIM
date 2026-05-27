@@ -6,6 +6,22 @@ variables:
   IMAGE_TAG: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
   IMAGE_LATEST: "$CI_REGISTRY_IMAGE:latest"
 
+.code-changes: &code_changes
+  - ".gitlab-ci.yml"
+  - "Dockerfile"
+  - "docker-compose.yml"
+  - "requirements.txt"
+  - "run.py"
+  - "save_session.py"
+  - "maxlib/**/*"
+  - "userbot/**/*"
+  - "tests/**/*"
+
+workflow:
+  rules:
+    - changes: *code_changes
+    - when: never
+
 python-check:
   image: python:3.12-slim
   stage: test
