@@ -32,12 +32,18 @@ class User:
     def first_name(self) -> str:
         """Returns the first name if present."""
         first_name = self.raw.get("firstName") or self.raw.get("first_name")
+        if not isinstance(first_name, str):
+            name = _primary_name(self.raw)
+            first_name = name.get("firstName") or name.get("first_name")
         return first_name if isinstance(first_name, str) else ""
 
     @property
     def last_name(self) -> str:
         """Returns the last name if present."""
         last_name = self.raw.get("lastName") or self.raw.get("last_name")
+        if not isinstance(last_name, str):
+            name = _primary_name(self.raw)
+            last_name = name.get("lastName") or name.get("last_name")
         return last_name if isinstance(last_name, str) else ""
 
     @property
@@ -163,7 +169,7 @@ class Folder:
 
 def users_from_response(response: dict[str, Any]) -> list[User]:
     """Extracts user wrappers from common MAX user-info response shapes."""
-    return [User(item) for item in _objects_from_response(response, ("users", "profiles", "items"))]
+    return [User(item) for item in _objects_from_response(response, ("users", "profiles", "contacts", "items"))]
 
 
 def chats_from_response(response: dict[str, Any]) -> list[Chat]:
@@ -226,6 +232,19 @@ def _as_object_list(value: Any) -> list[dict[str, Any]]:
     if isinstance(value, list):
         return [item for item in value if isinstance(item, dict)]
     return []
+
+
+def _primary_name(raw: dict[str, Any]) -> dict[str, Any]:
+    names = raw.get("names")
+    if not isinstance(names, list):
+        return {}
+    for item in names:
+        if isinstance(item, dict) and item.get("type") == "ONEME":
+            return item
+    for item in names:
+        if isinstance(item, dict):
+            return item
+    return {}
 
 
 def _as_scalar_list(value: Any) -> list[Any]:

@@ -3,6 +3,7 @@
 import asyncio
 import inspect
 import json
+import logging
 import time
 from typing import Any
 
@@ -15,6 +16,8 @@ import maxlib.media
 import maxlib.messages
 import maxlib.protocol
 
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -103,24 +106,24 @@ class MaxClient:
         else:
             connect_args["extra_headers"] = headers
 
-        print(f"\033[94m[INFO]\033[0m Connecting to MAX WebSocket at {self.ws_url}...")
+        logger.info("Connecting to MAX WebSocket at %s.", self.ws_url)
         self.ws = await websockets.connect(self.ws_url, **connect_args)
-        print("\033[92m[SUCCESS]\033[0m WebSocket connected successfully!")
+        logger.info("WebSocket connected successfully.")
 
     async def authenticate(self) -> None:
         """Runs MAX device handshake and token authentication."""
-        print("\033[94m[INFO]\033[0m Sending device handshake...")
+        logger.info("Sending device handshake.")
         await self.send_request(
             maxlib.protocol.handshake_request(
                 device_id=self.device_id,
                 user_agent=DEFAULT_USER_AGENT,
             ),
         )
-        print("\033[92m[SUCCESS]\033[0m Handshake approved by server!")
+        logger.info("Handshake approved by server.")
 
-        print("\033[94m[INFO]\033[0m Authenticating session token...")
+        logger.info("Authenticating session token.")
         await self.send_request(maxlib.protocol.auth_request(self.token))
-        print("\033[92m[SUCCESS]\033[0m Successfully authenticated!")
+        logger.info("Successfully authenticated.")
         self.start_time = time.time()
 
     async def ping(self, request_time: int | float = 0) -> Any:
@@ -454,6 +457,25 @@ class MaxClient:
             notify=notify,
         )
 
+    async def send_contact(
+        self,
+        chat_id: int | str,
+        contact_id: int | str,
+        text: Any = "",
+        *,
+        cid: int | None = None,
+        notify: bool = True,
+    ) -> Any:
+        """Sends a MAX contact card to a chat."""
+        attach = maxlib.protocol.contact_attachment(contact_id)
+        return await self.send_message(
+            chat_id=chat_id,
+            text=text,
+            cid=cid,
+            attaches=[attach],
+            notify=notify,
+        )
+
     async def refresh_session_token(self) -> Any:
         """Refreshes the dynamic session token via OPCODE_REFRESH_TOKEN."""
         return await self.send_request(maxlib.protocol.refresh_token_request())
@@ -477,6 +499,145 @@ class MaxClient:
     async def delete_call_history(self, history_ids: list[int | str]) -> Any:
         """Deletes specific call history items via OPCODE_DELETE_CALL_HISTORY."""
         return await self.send_request(maxlib.protocol.delete_call_history_request(history_ids))
+
+    async def create_call_link(self, conversation_id: int | str) -> Any:
+        """Creates or retrieves a group-call join link via OPCODE_CREATE_CALL_LINK."""
+        return await self.send_request(maxlib.protocol.create_call_link_request(conversation_id))
+
+    async def update_call_permissions(
+        self,
+        conversation_id: int | str,
+        *,
+        audio_enabled: bool | None = None,
+        video_enabled: bool | None = None,
+        screen_share_enabled: bool | None = None,
+        record_allowed: bool | None = None,
+        waiting_hall: bool | None = None,
+        mute_audio: int | None = None,
+        mute_video: int | None = None,
+        mute_screen_sharing: int | None = None,
+        permanent_mute: bool = True,
+        **fields: Any,
+    ) -> Any:
+        """Updates group-call permission toggles via OPCODE_UPDATE_CALL_PERMISSIONS."""
+        return await self.send_request(
+            maxlib.protocol.update_call_permissions_request(
+                conversation_id,
+                audio_enabled=audio_enabled,
+                video_enabled=video_enabled,
+                screen_share_enabled=screen_share_enabled,
+                record_allowed=record_allowed,
+                waiting_hall=waiting_hall,
+                mute_audio=mute_audio,
+                mute_video=mute_video,
+                mute_screen_sharing=mute_screen_sharing,
+                permanent_mute=permanent_mute,
+                **fields,
+            ),
+        )
+
+    async def update_call_name(self, conversation_id: int | str, call_name: str) -> Any:
+        """Updates a group-call display name via OPCODE_UPDATE_CALL_NAME."""
+        return await self.send_request(maxlib.protocol.update_call_name_request(conversation_id, call_name))
+
+    async def update_call_settings(
+        self,
+        conversation_id: int | str,
+        *,
+        chat_id: int | str | None = None,
+        call_name: str | None = None,
+        mute_audio: int | None = None,
+        mute_video: int | None = None,
+        mute_screen_sharing: int | None = None,
+        only_admin_can_record: bool | None = None,
+        waiting_hall: bool | None = None,
+        **fields: Any,
+    ) -> Any:
+        """Updates group-call settings via OPCODE_UPDATE_CALL_SETTINGS."""
+        return await self.send_request(
+            maxlib.protocol.update_call_settings_request(
+                conversation_id,
+                chat_id=chat_id,
+                call_name=call_name,
+                mute_audio=mute_audio,
+                mute_video=mute_video,
+                mute_screen_sharing=mute_screen_sharing,
+                only_admin_can_record=only_admin_can_record,
+                waiting_hall=waiting_hall,
+                **fields,
+            ),
+        )
+
+    async def call_start(
+        self,
+        conversation_id: int | str,
+        callee_ids: list[int | str],
+        internal_params: str,
+        *,
+        is_video: bool = False,
+        **fields: Any,
+    ) -> Any:
+        """Starts an outgoing MAX call using the MAX Web fast-start request."""
+        return await self.send_request(
+            maxlib.protocol.call_start_request(
+                conversation_id,
+                callee_ids,
+                internal_params,
+                is_video=is_video,
+                **fields,
+            ),
+        )
+
+    async def resolve_call_link(self, link: str) -> Any:
+        """Resolves a call join link via OPCODE_RESOLVE_CALL_LINK."""
+        return await self.send_request(maxlib.protocol.resolve_call_link_request(link))
+
+    async def get_call_settings(self, conversation_id: int | str) -> Any:
+        """Retrieves group-call settings via OPCODE_GET_CALL_SETTINGS."""
+        return await self.send_request(maxlib.protocol.get_call_settings_request(conversation_id))
+
+    async def save_call_settings(
+        self,
+        conversation_id: int | str,
+        *,
+        call_name: str | None = None,
+        audio_enabled: bool | None = None,
+        video_enabled: bool | None = None,
+        screen_share_enabled: bool | None = None,
+        record_allowed: bool | None = None,
+        waiting_hall: bool | None = None,
+        permanent_mute: bool = True,
+    ) -> dict[str, Any]:
+        """Saves call name and permission toggles using the same split API as MAX Web."""
+        result: dict[str, Any] = {}
+        if call_name is not None:
+            result["name"] = await self.update_call_name(conversation_id, call_name)
+
+        permissions_changed = any(
+            value is not None
+            for value in (
+                audio_enabled,
+                video_enabled,
+                screen_share_enabled,
+                record_allowed,
+                waiting_hall,
+            )
+        )
+        if permissions_changed:
+            result["permissions"] = await self.update_call_permissions(
+                conversation_id,
+                audio_enabled=audio_enabled,
+                video_enabled=video_enabled,
+                screen_share_enabled=screen_share_enabled,
+                record_allowed=record_allowed,
+                waiting_hall=waiting_hall,
+                permanent_mute=permanent_mute,
+            )
+        return result
+
+    async def call_join(self, call_id: int | str | None = None, **fields: Any) -> Any:
+        """Joins an active call via OPCODE_CALL_JOIN."""
+        return await self.send_request(maxlib.protocol.call_join_request(call_id, **fields))
 
     async def add_reaction(self, chat_id: int | str, message_id: int | str, reaction_id: str) -> Any:
         """Adds an emoji reaction to a message via OPCODE_ADD_REACTION."""
@@ -668,7 +829,7 @@ class MaxClient:
         return await self.send_request(maxlib.protocol.sync_polls_request(chat_id, polls))
 
     async def get_user_info(self, user_ids: list[int | str]) -> Any:
-        """Retrieves detailed user profiles via OPCODE_GET_USER_INFO."""
+        """Retrieves detailed contact profiles via OPCODE_GET_USER_INFO."""
         return await self.send_request(maxlib.protocol.user_info_request(user_ids))
 
     async def get_user_entities(self, user_ids: list[int | str]) -> list[maxlib.entities.User]:
@@ -807,7 +968,7 @@ class MaxClient:
         """Starts the auto-reconnecting client loop in the background."""
         self.is_running = True
         self.listen_task = asyncio.create_task(self._run_with_reconnects())
-        print("MAX client is spawned in the background with auto-reconnect.")
+        logger.info("MAX client is spawned in the background with auto-reconnect.")
 
     async def stop(self) -> None:
         """Stops the client and closes the websocket."""
@@ -816,7 +977,7 @@ class MaxClient:
             self.listen_task.cancel()
         if self.ws is not None:
             await self.ws.close()
-            print("MAX client stopped successfully.")
+            logger.info("MAX client stopped successfully.")
 
     async def _listen_loop(self) -> None:
         """Reads websocket frames and dispatches responses/updates."""
@@ -850,21 +1011,21 @@ class MaxClient:
                 reader_task = asyncio.create_task(self._listen_loop())
                 try:
                     await self.authenticate()
-                    print("\033[92m[SUCCESS]\033[0m Client is authenticated and listening.")
+                    logger.info("Client is authenticated and listening.")
                     await reader_task
                 except Exception as error:
-                    print(f"\033[91m[ERROR]\033[0m Auth/listen error: {error}")
+                    logger.error("Auth/listen error: %s", error)
                     reader_task.cancel()
                     raise
             except (websockets.exceptions.ConnectionClosed, OSError) as error:
-                print(f"\n\033[93m[WARN]\033[0m WebSocket connection lost: {error}")
+                logger.warning("WebSocket connection lost: %s", error)
             except asyncio.CancelledError:
                 break
             except Exception as error:
-                print(f"\n\033[91m[ERROR]\033[0m Unexpected error: {error}")
+                logger.exception("Unexpected error: %s", error)
 
             if self.is_running:
-                print("\033[93m[WARN]\033[0m Reconnecting in 3 seconds...")
+                logger.warning("Reconnecting in 3 seconds.")
                 self._fail_pending_requests()
                 await asyncio.sleep(3)
 

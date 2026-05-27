@@ -66,6 +66,10 @@ class EvalModule(Module):
             "json": json,
             "utils": utils,
         }
+        global_vars = {
+            "__builtins__": __builtins__,
+            **local_vars,
+        }
 
         # Capture stdout
         old_stdout = sys.stdout
@@ -74,14 +78,14 @@ class EvalModule(Module):
         try:
             # Try eval first (single expression), then exec (statements)
             try:
-                result = eval(code, {"__builtins__": __builtins__}, local_vars)
+                result = eval(code, global_vars, local_vars)
             except SyntaxError:
                 # Wrap in async function to support await
                 wrapped = (
                     "async def __eval_fn__():\n"
                     + textwrap.indent(code, "    ")
                 )
-                exec(wrapped, {"__builtins__": __builtins__}, local_vars)
+                exec(wrapped, global_vars, local_vars)
                 result = await local_vars["__eval_fn__"]()
 
             printed = buffer.getvalue()

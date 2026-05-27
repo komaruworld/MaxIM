@@ -15,7 +15,7 @@ COMMAND_ACK = 1
 COMMAND_ERROR = 3
 OPCODE_HANDSHAKE = 6
 OPCODE_UPDATE_PROFILE = 16
-OPCODE_GET_USER_INFO = 17
+OPCODE_GET_USER_INFO = 32
 OPCODE_AUTH = 19
 OPCODE_LOGOUT = 20
 OPCODE_SESSION_AUTH = 23
@@ -25,13 +25,20 @@ OPCODE_GET_CHAT_HISTORY = 65
 OPCODE_DELETE_MESSAGE = 66
 OPCODE_EDIT_MESSAGE = 67
 OPCODE_PIN_MESSAGE = 68
+OPCODE_UPDATE_CALL_PERMISSIONS = 69
+OPCODE_CREATE_CALL_LINK = 76
 OPCODE_MEMBER_MGMT = 77
+OPCODE_CALL_START = 78
+OPCODE_UPDATE_CALL_SETTINGS = 78
 OPCODE_REQUEST_PHOTO_UPLOAD = 80
 OPCODE_REQUEST_VIDEO_UPLOAD = 82
 OPCODE_GET_VIDEO_SOURCES = 83
+OPCODE_RESOLVE_CALL_LINK = 84
+OPCODE_GET_CALL_SETTINGS = 85
 OPCODE_REQUEST_FILE_UPLOAD = 87
 OPCODE_REQUEST_FILE_DOWNLOAD = 88
 OPCODE_RESOLVE_LINK = 89
+OPCODE_UPDATE_CALL_NAME = 102
 OPCODE_NEW_MESSAGE = 128
 OPCODE_TYPING = 175
 OPCODE_UPDATE_DRAFT = 176
@@ -89,6 +96,9 @@ ATTACHMENT_TYPE_REPLY_KEYBOARD = "REPLY_KEYBOARD"
 ATTACHMENT_TYPE_POLL = "POLL"
 
 LINK_TYPE_REPLY = "REPLY"
+CALL_MUTE_UNMUTED = 0
+CALL_MUTE_MUTED = 1
+CALL_MUTE_PERMANENT = 2
 DEFAULT_APP_VERSION = "26.5.10"
 DEFAULT_WS_URL = "wss://ws-api.oneme.ru/websocket"
 REACTION_EMOJI_ALIASES = {
@@ -612,7 +622,14 @@ def control_attachment(control_id: int | str, **fields: Any) -> dict[str, Any]:
 
 def contact_attachment(contact_id: int | str, **fields: Any) -> dict[str, Any]:
     """Builds a MAX contact attachment descriptor."""
-    return attachment(ATTACHMENT_TYPE_CONTACT, id=contact_id, **fields)
+    try:
+        normalized_contact_id = int(contact_id)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("contact_id must be numeric") from exc
+
+    result = {"_type": ATTACHMENT_TYPE_CONTACT, "contactId": normalized_contact_id}
+    result.update(fields)
+    return result
 
 
 def location_attachment(latitude: float, longitude: float, **fields: Any) -> dict[str, Any]:
@@ -1187,6 +1204,291 @@ def delete_call_history_request(history_ids: list[int | str], timeout: float = 1
         OPCODE_DELETE_CALL_HISTORY,
         delete_call_history_payload,
         history_ids,
+        timeout=timeout,
+    )
+
+
+def call_mute_state(enabled: bool, permanent: bool = True) -> int:
+    """Returns the MAX call mute state for an enabled/disabled permission."""
+    if enabled:
+        return CALL_MUTE_UNMUTED
+    if permanent:
+        return CALL_MUTE_PERMANENT
+    return CALL_MUTE_MUTED
+
+
+def create_call_link_payload(conversation_id: int | str) -> dict[str, Any]:
+    """Builds the payload to create or fetch a group-call join link."""
+    return {
+        "conversationId": conversation_id,
+    }
+
+
+def create_call_link_request(conversation_id: int | str, timeout: float = 10.0) -> WebSocketRequest:
+    """Builds a create-call-link websocket request."""
+    return request_from_payload_builder(
+        OPCODE_CREATE_CALL_LINK,
+        create_call_link_payload,
+        conversation_id,
+        timeout=timeout,
+    )
+
+
+def update_call_permissions_payload(
+    conversation_id: int | str,
+    *,
+    audio_enabled: bool | None = None,
+    video_enabled: bool | None = None,
+    screen_share_enabled: bool | None = None,
+    record_allowed: bool | None = None,
+    waiting_hall: bool | None = None,
+    mute_audio: int | None = None,
+    mute_video: int | None = None,
+    mute_screen_sharing: int | None = None,
+    permanent_mute: bool = True,
+    **fields: Any,
+) -> dict[str, Any]:
+    """Builds the payload to update group-call permission toggles."""
+    payload = {
+        "conversationId": conversation_id,
+    }
+    if audio_enabled is not None:
+        payload["muteAudio"] = call_mute_state(audio_enabled, permanent=permanent_mute)
+    if video_enabled is not None:
+        payload["muteVideo"] = call_mute_state(video_enabled, permanent=permanent_mute)
+    if screen_share_enabled is not None:
+        payload["muteScreenSharing"] = call_mute_state(screen_share_enabled, permanent=permanent_mute)
+    if record_allowed is not None:
+        payload["onlyAdminCanRecord"] = not record_allowed
+    if waiting_hall is not None:
+        payload["waitingHall"] = waiting_hall
+    if mute_audio is not None:
+        payload["muteAudio"] = mute_audio
+    if mute_video is not None:
+        payload["muteVideo"] = mute_video
+    if mute_screen_sharing is not None:
+        payload["muteScreenSharing"] = mute_screen_sharing
+    payload.update(fields)
+    return payload
+
+
+def update_call_permissions_request(
+    conversation_id: int | str,
+    *,
+    audio_enabled: bool | None = None,
+    video_enabled: bool | None = None,
+    screen_share_enabled: bool | None = None,
+    record_allowed: bool | None = None,
+    waiting_hall: bool | None = None,
+    mute_audio: int | None = None,
+    mute_video: int | None = None,
+    mute_screen_sharing: int | None = None,
+    permanent_mute: bool = True,
+    timeout: float = 10.0,
+    **fields: Any,
+) -> WebSocketRequest:
+    """Builds an update-call-permissions websocket request."""
+    return websocket_request(
+        OPCODE_UPDATE_CALL_PERMISSIONS,
+        update_call_permissions_payload(
+            conversation_id,
+            audio_enabled=audio_enabled,
+            video_enabled=video_enabled,
+            screen_share_enabled=screen_share_enabled,
+            record_allowed=record_allowed,
+            waiting_hall=waiting_hall,
+            mute_audio=mute_audio,
+            mute_video=mute_video,
+            mute_screen_sharing=mute_screen_sharing,
+            permanent_mute=permanent_mute,
+            **fields,
+        ),
+        timeout=timeout,
+    )
+
+
+def update_call_name_payload(conversation_id: int | str, call_name: str) -> dict[str, Any]:
+    """Builds the payload to update a group-call display name."""
+    return {
+        "conversationId": conversation_id,
+        "callName": call_name,
+    }
+
+
+def update_call_name_request(
+    conversation_id: int | str,
+    call_name: str,
+    timeout: float = 10.0,
+) -> WebSocketRequest:
+    """Builds an update-call-name websocket request."""
+    return request_from_payload_builder(
+        OPCODE_UPDATE_CALL_NAME,
+        update_call_name_payload,
+        conversation_id,
+        call_name,
+        timeout=timeout,
+    )
+
+
+def update_call_settings_payload(
+    conversation_id: int | str,
+    *,
+    chat_id: int | str | None = None,
+    call_name: str | None = None,
+    mute_audio: int | None = None,
+    mute_video: int | None = None,
+    mute_screen_sharing: int | None = None,
+    only_admin_can_record: bool | None = None,
+    waiting_hall: bool | None = None,
+    **fields: Any,
+) -> dict[str, Any]:
+    """Builds the payload to update group-call settings."""
+    payload = {
+        "conversationId": conversation_id,
+    }
+    if chat_id is not None:
+        payload["chatId"] = chat_id
+    if call_name is not None:
+        payload["callName"] = call_name
+    if mute_audio is not None:
+        payload["muteAudio"] = mute_audio
+    if mute_video is not None:
+        payload["muteVideo"] = mute_video
+    if mute_screen_sharing is not None:
+        payload["muteScreenSharing"] = mute_screen_sharing
+    if only_admin_can_record is not None:
+        payload["onlyAdminCanRecord"] = only_admin_can_record
+    if waiting_hall is not None:
+        payload["waitingHall"] = waiting_hall
+    payload.update(fields)
+    return payload
+
+
+def update_call_settings_request(
+    conversation_id: int | str,
+    *,
+    chat_id: int | str | None = None,
+    call_name: str | None = None,
+    mute_audio: int | None = None,
+    mute_video: int | None = None,
+    mute_screen_sharing: int | None = None,
+    only_admin_can_record: bool | None = None,
+    waiting_hall: bool | None = None,
+    timeout: float = 10.0,
+    **fields: Any,
+) -> WebSocketRequest:
+    """Builds an update-call-settings websocket request."""
+    return websocket_request(
+        OPCODE_UPDATE_CALL_SETTINGS,
+        update_call_settings_payload(
+            conversation_id,
+            chat_id=chat_id,
+            call_name=call_name,
+            mute_audio=mute_audio,
+            mute_video=mute_video,
+            mute_screen_sharing=mute_screen_sharing,
+            only_admin_can_record=only_admin_can_record,
+            waiting_hall=waiting_hall,
+            **fields,
+        ),
+        timeout=timeout,
+    )
+
+
+def call_start_payload(
+    conversation_id: int | str,
+    callee_ids: list[int | str],
+    internal_params: str,
+    *,
+    is_video: bool = False,
+    **fields: Any,
+) -> dict[str, Any]:
+    """Builds the MAX Web fast-start payload for an outgoing call."""
+    payload = {
+        "conversationId": conversation_id,
+        "calleeIds": callee_ids,
+        "internalParams": internal_params,
+        "isVideo": is_video,
+    }
+    payload.update(fields)
+    return payload
+
+
+def call_start_request(
+    conversation_id: int | str,
+    callee_ids: list[int | str],
+    internal_params: str,
+    *,
+    is_video: bool = False,
+    timeout: float = 10.0,
+    **fields: Any,
+) -> WebSocketRequest:
+    """Builds a MAX Web fast-start outgoing-call websocket request."""
+    return websocket_request(
+        OPCODE_CALL_START,
+        call_start_payload(
+            conversation_id,
+            callee_ids,
+            internal_params,
+            is_video=is_video,
+            **fields,
+        ),
+        timeout=timeout,
+    )
+
+
+def resolve_call_link_payload(link: str) -> dict[str, Any]:
+    """Builds the payload to resolve a call join link."""
+    return {
+        "link": link,
+    }
+
+
+def resolve_call_link_request(link: str, timeout: float = 10.0) -> WebSocketRequest:
+    """Builds a resolve-call-link websocket request."""
+    return request_from_payload_builder(
+        OPCODE_RESOLVE_CALL_LINK,
+        resolve_call_link_payload,
+        link,
+        timeout=timeout,
+    )
+
+
+def get_call_settings_payload(conversation_id: int | str) -> dict[str, Any]:
+    """Builds the payload to retrieve group-call settings."""
+    return {
+        "conversationId": conversation_id,
+    }
+
+
+def get_call_settings_request(conversation_id: int | str, timeout: float = 10.0) -> WebSocketRequest:
+    """Builds a get-call-settings websocket request."""
+    return request_from_payload_builder(
+        OPCODE_GET_CALL_SETTINGS,
+        get_call_settings_payload,
+        conversation_id,
+        timeout=timeout,
+    )
+
+
+def call_join_payload(call_id: int | str | None = None, **fields: Any) -> dict[str, Any]:
+    """Builds the payload to join a call."""
+    payload: dict[str, Any] = {}
+    if call_id is not None:
+        payload["callId"] = call_id
+    payload.update(fields)
+    return payload
+
+
+def call_join_request(
+    call_id: int | str | None = None,
+    timeout: float = 10.0,
+    **fields: Any,
+) -> WebSocketRequest:
+    """Builds a call-join websocket request."""
+    return websocket_request(
+        OPCODE_CALL_JOIN,
+        call_join_payload(call_id, **fields),
         timeout=timeout,
     )
 
@@ -1781,9 +2083,9 @@ def sync_polls_request(
 
 
 def user_info_payload(user_ids: list[int | str]) -> dict[str, Any]:
-    """Builds the payload to retrieve detailed user profiles."""
+    """Builds the payload to retrieve detailed contact profiles."""
     return {
-        "userIds": user_ids,
+        "contactIds": user_ids,
     }
 
 

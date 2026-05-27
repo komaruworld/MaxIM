@@ -2,18 +2,22 @@ import os
 import sys
 import inspect
 import importlib.util
+import logging
 from pathlib import Path
 import maxlib.paths
 
 SETTINGS_NS = "settings"
+logger = logging.getLogger(__name__)
 
-def command(name=None, prefix=".", aliases=None):
+def command(name=None, prefix=".", aliases=None, description=None, usage=None):
     """Decorator to mark a Module method as a userbot command."""
     def decorator(func):
         func.is_command = True
         func.command_name = name or func.__name__
         func.prefix = prefix
         func.aliases = aliases or []
+        func.command_description = description
+        func.command_usage = usage
         return func
     return decorator
 
@@ -50,6 +54,8 @@ class PluginManager:
         # Paths
         self.loaded_modules_dir = maxlib.paths.project_path("userbot", "plugins")
         self.loaded_modules_dir.mkdir(parents=True, exist_ok=True)
+        self.custom_plugins_dir = maxlib.paths.project_path("userbot", "custom_plugins")
+        self.custom_plugins_dir.mkdir(parents=True, exist_ok=True)
 
     @property
     def prefix(self):
@@ -96,7 +102,7 @@ class PluginManager:
         module_instance = module_class(self.client)
         self.modules.append(module_instance)
         self.rebuild_registry()
-        print(f"  \033[94m[INFO]\033[0m Registered module: {module_class.__name__}")
+        logger.info("Registered module: %s", module_class.__name__)
 
     def unload_module(self, module_name, delete_file=False):
         """Unloads a module and optionally deletes its file."""
@@ -124,6 +130,13 @@ class PluginManager:
                         os.remove(self.loaded_modules_dir / file)
                     except:
                         pass
+            if hasattr(self, "custom_plugins_dir") and self.custom_plugins_dir.exists():
+                for file in os.listdir(self.custom_plugins_dir):
+                    if file.lower().startswith(file_stem) and file.endswith(".py"):
+                        try:
+                            os.remove(self.custom_plugins_dir / file)
+                        except:
+                            pass
 
         return True, mod_name
 
@@ -256,7 +269,7 @@ class PluginManager:
                     loaded.append(cls)
             return loaded
         except Exception as e:
-            print(f"Error compiling loaded file {filepath}: {e}")
+            logger.exception("Error compiling loaded file %s: %s", filepath, e)
             raise e
 
     def load_plugins(self, plugins_dir=None):
@@ -264,7 +277,7 @@ class PluginManager:
         if plugins_dir is None:
             plugins_dir = self.loaded_modules_dir
 
-        print("\033[94m[INFO]\033[0m Loading userbot plugins...")
+        logger.info("Loading userbot plugins.")
         import sys
         if str(plugins_dir) not in sys.path:
             sys.path.insert(0, str(plugins_dir.parent))
@@ -282,10 +295,19 @@ class PluginManager:
                             # Re-add to lists silently during startup
                             self.register_module(cls)
                 except Exception as e:
-                    print(f"\033[91m[ERROR]\033[0m Error loading plugin file '{file}': {e}")
+                    logger.exception("Error loading plugin file '%s': %s", file, e)
+
+        # Load custom plugins if the directory exists
+        if hasattr(self, "custom_plugins_dir") and self.custom_plugins_dir.exists():
+            for file in os.listdir(self.custom_plugins_dir):
+                if file.endswith(".py") and file != "__init__.py":
+                    try:
+                        self.load_plugin_file(self.custom_plugins_dir / file)
+                    except Exception as e:
+                        logger.exception("Error loading custom plugin file '%s': %s", file, e)
 
         self.rebuild_registry()
-        print(f"\033[92m[SUCCESS]\033[0m Plugins loading finished! Loaded {len(self.modules)} modules.")
+        logger.info("Plugins loading finished. Loaded %s modules.", len(self.modules))
 
     async def dispatch(self, event):
         """Dispatches an MessageEvent. Checks blacklists, matches prefixes, maps custom aliases, and runs watchers."""
@@ -312,6 +334,7 @@ class PluginManager:
         # Verify it starts with our active prefix
         prefix = self.prefix
         is_command = cmd_text.startswith(prefix)
+        command_handled = False
 
         if is_command:
             cmd_name = cmd_text[len(prefix):]
@@ -333,16 +356,39 @@ class PluginManager:
                     # Update text in event in case it was alias-mapped
                     event.text = text
                     await handler(event)
+                    command_handled = True
                 except Exception as e:
-                    print(f"Error executing command '{cmd_text}': {e}")
+                    logger.exception("Error executing command '%s': %s", cmd_text, e)
                     if event.is_self:
                         try:
                             await event.edit(event.t("common.error_in", command=cmd_text, error=e))
                         except Exception:
                             pass
 
-        # 5. Run module watchers for every message
         disabled_modules = self.client.db.get(SETTINGS_NS, "disabled_modules", [])
+        if not command_handled:
+            for module in self.modules:
+                if module.__class__.__name__ in disabled_modules:
+                    continue
+                handler = getattr(module, "handle_message", None)
+                if handler is None:
+                    continue
+                try:
+                    if await handler(event):
+                        return
+                except Exception as e:
+                    logger.exception(
+                        "Error executing message hook in '%s': %s",
+                        module.__class__.__name__,
+                        e,
+                    )
+                    if event.is_self:
+                        try:
+                            await event.edit(event.t("common.error_in", command=module.__class__.__name__, error=e))
+                        except Exception:
+                            pass
+
+        # 5. Run module watchers for every message
         for module in self.modules:
             if module.__class__.__name__ in disabled_modules:
                 continue
@@ -351,4 +397,4 @@ class PluginManager:
                 try:
                     await watcher(event)
                 except Exception as e:
-                    print(f"Error in watcher {module.__class__.__name__}: {e}")
+                    logger.exception("Error in watcher '%s': %s", module.__class__.__name__, e)

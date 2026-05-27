@@ -1,14 +1,11 @@
 import os
 import platform
-import sys
-import time
+import subprocess
 
+import maxlib.protocol
 from userbot.manager import Module, command
+from userbot import appearance
 from userbot import utils
-
-
-# Placeholder for ASCII logo — will be added later.
-LOGO = None
 
 
 class FetchModule(Module):
@@ -36,7 +33,8 @@ class FetchModule(Module):
         commands_count = len(manager.command_registry)
         py_version = platform.python_version()
         os_info = f"{platform.system()} {platform.release()}"
-        max_version = "26.5.10"
+        max_version = maxlib.protocol.DEFAULT_APP_VERSION
+        git_version = self._get_git_version()
 
         # Memory usage (Linux: /proc/self/status, fallback: resource)
         memory = self._get_memory()
@@ -48,46 +46,115 @@ class FetchModule(Module):
         except Exception:
             db_size = self.t("common.unknown")
 
-        # --- Build output ---
-        sep = "━━━━━━━━━━━━━━━━━━"
+        values = {
+            "user_id": str(viewer_id),
+            "device": f"{device_id[:12]}…",
+            "max_version": max_version,
+            "git": git_version,
+            "uptime": uptime_str,
+            "modules": str(modules_count),
+            "commands": str(commands_count),
+            "prefix": prefix,
+            "lang": lang,
+            "python": py_version,
+            "platform": os_info,
+            "memory": memory,
+            "db_size": db_size,
+        }
+        rows = self._build_rows(values)
+        label_width = max((len(label) for label, _ in rows if label is not None), default=0)
 
-        rows = [
-            (self.t("fetch.user_id"),  str(viewer_id)),
-            (self.t("fetch.device"),   f"{device_id[:12]}…"),
-            (self.t("fetch.max_ver"),  max_version),
-            (self.t("fetch.uptime"),   uptime_str),
-            None,  # separator
-            (self.t("fetch.modules"),  str(modules_count)),
-            (self.t("fetch.commands"), str(commands_count)),
-            (self.t("fetch.prefix"),   prefix),
-            (self.t("fetch.lang"),     lang),
-            None,  # separator
-            (self.t("fetch.python"),   py_version),
-            (self.t("fetch.platform"), os_info),
-            (self.t("fetch.memory"),   memory),
-            (self.t("fetch.db_size"),  db_size),
+        lines = [
+            appearance.FETCH_TITLE.format(title=self.t("fetch.title")),
+            appearance.FETCH_SEPARATOR,
         ]
-
-        # Align values into two columns
-        label_width = max(len(r[0]) for r in rows if r is not None)
-
-        lines = [f"⬡ {self.t('fetch.title')}", sep]
-        for row in rows:
-            if row is None:
-                lines.append(sep)
-            else:
-                label, value = row
-                lines.append(f"{label.ljust(label_width)}  ⟩  {value}")
+        for label, value in rows:
+            if label is None:
+                lines.append(appearance.FETCH_SEPARATOR)
+                continue
+            lines.append(
+                appearance.FETCH_ROW_TEMPLATE.format(
+                    label=label,
+                    value=value,
+                    label_width=label_width,
+                )
+            )
 
         text = "\n".join(lines)
 
         # If logo is defined, merge logo lines with info lines side-by-side
-        if LOGO:
-            text = self._merge_logo(LOGO, lines)
+        if appearance.FETCH_LOGO:
+            text = self._merge_logo(appearance.FETCH_LOGO, lines)
 
         await event.edit(text)
 
     # ------------------------------------------------------------------
+    def _build_rows(self, values):
+        """Builds fetch rows from the editable appearance config."""
+        rows = []
+        for key in appearance.FETCH_FIELD_ORDER:
+            if key == "__sep__":
+                rows.append((None, None))
+                continue
+            if key not in values:
+                continue
+            label = appearance.FETCH_LABELS.get(key)
+            if label is None:
+                label = self._default_fetch_label(key)
+            rows.append((label, values[key]))
+        return rows
+
+    def _default_fetch_label(self, key):
+        """Returns the localized default label for a fetch field."""
+        i18n_keys = {
+            "user_id": "fetch.user_id",
+            "device": "fetch.device",
+            "max_version": "fetch.max_ver",
+            "uptime": "fetch.uptime",
+            "modules": "fetch.modules",
+            "commands": "fetch.commands",
+            "prefix": "fetch.prefix",
+            "lang": "fetch.lang",
+            "python": "fetch.python",
+            "platform": "fetch.platform",
+            "memory": "fetch.memory",
+            "db_size": "fetch.db_size",
+        }
+        return self.t(i18n_keys.get(key, key))
+
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _get_git_version():
+        """Returns a compact branch@commit version string from git."""
+        try:
+            branch = subprocess.check_output(
+                ["git", "branch", "--show-current"],
+                cwd=utils.PROJECT_ROOT,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=2,
+            ).strip()
+            commit = subprocess.check_output(
+                ["git", "rev-parse", "--short", "HEAD"],
+                cwd=utils.PROJECT_ROOT,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=2,
+            ).strip()
+            dirty = subprocess.run(
+                ["git", "diff", "--quiet"],
+                cwd=utils.PROJECT_ROOT,
+                stderr=subprocess.DEVNULL,
+                timeout=2,
+                check=False,
+            ).returncode != 0
+            if not branch:
+                branch = "detached"
+            suffix = " dirty" if dirty else ""
+            return f"{branch}@{commit}{suffix}"
+        except Exception:
+            return "N/A"
+
     @staticmethod
     def _get_memory():
         """Best-effort RSS reading."""

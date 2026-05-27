@@ -1,6 +1,10 @@
 import asyncio
+import logging
 from userbot import utils
 from userbot.manager import Module, SETTINGS_NS, command
+
+logger = logging.getLogger(__name__)
+
 
 class SpamModule(Module):
     """Spams a message multiple times in the chat with safety limits."""
@@ -47,6 +51,6 @@ class SpamModule(Module):
                 
             await event.edit("✅ " + self.t("spam.sent", count=count))
             
-        except Exception as e:
-            print(f"[Spam Module] Error: {e}")
-            await event.edit("❌ " + self.t("spam.halted", error=utils.escape_html(e)))
+        except Exception as error:
+            logger.exception("Spam command failed: %s", error)
+            await event.edit("❌ " + self.t("spam.halted", error=utils.escape_html(error)))

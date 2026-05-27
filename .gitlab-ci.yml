@@ -21,7 +21,9 @@ compose-check:
   image: docker:27-cli
   stage: test
   services:
-    - docker:27-dind
+    - name: docker:27-dind
+      alias: docker
+      command: ["--host=tcp://0.0.0.0:2375", "--tls=false"]
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
@@ -33,7 +35,9 @@ build-image:
   image: docker:27-cli
   stage: build
   services:
-    - docker:27-dind
+    - name: docker:27-dind
+      alias: docker
+      command: ["--host=tcp://0.0.0.0:2375", "--tls=false"]
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""

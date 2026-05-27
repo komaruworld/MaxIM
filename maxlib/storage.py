@@ -1,10 +1,14 @@
 """Small JSON storage primitives used by MAX applications."""
 
 import json
+import logging
 import os
 import threading
 from pathlib import Path
 from typing import Any
+
+
+logger = logging.getLogger(__name__)
 
 
 class JsonDatabase:
@@ -64,7 +68,7 @@ class JsonDatabase:
                 with self.filepath.open("r", encoding="utf-8") as file:
                     loaded = json.load(file)
             except (OSError, json.JSONDecodeError) as error:
-                print(f"[DB] Error loading database, initializing empty: {error}")
+                logger.error("Error loading database, initializing empty: %s", error)
                 self.data = {}
                 return
             self.data = loaded if isinstance(loaded, dict) else {}
@@ -77,7 +81,7 @@ class JsonDatabase:
                 json.dump(self.data, file, indent=2, ensure_ascii=False)
             os.replace(tmp_path, self.filepath)
         except OSError as error:
-            print(f"[DB] Error saving database: {error}")
+            logger.error("Error saving database: %s", error)
 
 
 JSONDatabase = JsonDatabase

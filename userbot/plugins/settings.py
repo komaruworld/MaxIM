@@ -1,3 +1,6 @@
+import secrets
+
+from userbot import appearance
 from userbot import utils
 from userbot.manager import Module, SETTINGS_NS, command
 
@@ -145,12 +148,76 @@ class SettingsModule(Module):
             lines.append(self.t("aliases.not_found", items=", ".join(missed)))
         await event.edit("\n".join(lines))
 
-    @command(name="settings", prefix=".")
+    @command(name="settings", prefix=".", aliases=["cfg", "config"])
     async def settings_cmd(self, event):
-        """Lists all active userbot settings. Usage: .settings"""
+        """Shows the settings menu. Reply with a number to select a section."""
         if not event.is_self:
             return
 
+        args = event.args
+        if args and args[0].lower() in {"list", "show", "status"}:
+            await self._show_settings_status(event)
+            return
+
+        await self._show_settings_menu(event)
+
+    async def handle_message(self, event):
+        """Handles numeric replies by updating the active settings menu."""
+        if not event.is_self:
+            return False
+
+        if await self._handle_ping_template_command(event):
+            return True
+
+        if not event.reply_msg_id:
+            return False
+
+        menu = self.db.get(SETTINGS_NS, "settings_menu", {})
+        if not isinstance(menu, dict):
+            return False
+        if str(menu.get("chat_id")) != str(event.chat_id):
+            return False
+        if str(menu.get("message_id")) != str(event.reply_msg_id):
+            return False
+
+        choice = event.text.strip()
+        if choice not in self._settings_menu_sections():
+            return False
+
+        await self.client.edit_message(
+            event.chat_id,
+            menu["message_id"],
+            self._settings_menu_sections()[choice](),
+        )
+        try:
+            await self.client.delete_messages(event.chat_id, [event.message_id])
+        except Exception:
+            pass
+        return True
+
+    async def _show_settings_menu(self, event):
+        prefix = self.client.plugin_manager.get_prefix()
+        await event.edit(
+            "⚙️ **Настройки юзербота**\n\n"
+            "Ответь на это сообщение номером раздела:\n\n"
+            "1. Основные настройки\n"
+            "2. Язык\n"
+            "3. Префикс команд\n"
+            "4. Спам/задержки\n"
+            "5. Кастомизация .fetch\n"
+            "6. Кастомизация .ping\n"
+            "7. Алиасы\n"
+            "8. Текущий статус\n\n"
+            f"Например: reply `5`\n"
+            f"Быстрый статус: `{prefix}settings list`"
+        )
+        self.db.set(
+            SETTINGS_NS,
+            "settings_menu",
+            {"chat_id": str(event.chat_id), "message_id": str(event.message_id)},
+        )
+
+    async def _show_settings_status(self, event):
         prefix = self.client.plugin_manager.get_prefix()
         lang = self.client.i18n.get_lang()
         spam_delay = self.db.get(SETTINGS_NS, "spam_delay", 0.1)
@@ -160,6 +227,151 @@ class SettingsModule(Module):
             f"- **Префикс (prefix)**: `{prefix}`\n"
             f"- **Язык (lang)**: `{lang}`\n"
             f"- **Задержка спама (spam_delay)**: `{spam_delay}s`"
+        )
+
+    def _settings_menu_sections(self):
+        return {
+            "1": self._settings_section_general,
+            "2": self._settings_section_language,
+            "3": self._settings_section_prefix,
+            "4": self._settings_section_spam,
+            "5": self._settings_section_fetch,
+            "6": self._settings_section_ping,
+            "7": self._settings_section_aliases,
+            "8": self._settings_section_status,
+        }
+
+    def _settings_section_general(self):
+        prefix = self.client.plugin_manager.get_prefix()
+        return (
+            "⚙️ **Основные настройки**\n\n"
+            f"- Статус: `{prefix}settings list`\n"
+            f"- Инфо: `{prefix}info`\n"
+            f"- Fetch: `{prefix}fetch`\n"
+            f"- Ping: `{prefix}ping`\n"
+            f"- Помощь: `{prefix}help`"
+        )
+
+    def _settings_section_language(self):
+        prefix = self.client.plugin_manager.get_prefix()
+        available = ", ".join(self.client.i18n.available())
+        return (
+            "🌐 **Язык**\n\n"
+            f"Текущий: `{self.client.i18n.get_lang()}`\n"
+            f"Доступно: `{available}`\n\n"
+            f"Изменить:\n`{prefix}lang ru`\n`{prefix}lang en`"
+        )
+
+    def _settings_section_prefix(self):
+        prefix = self.client.plugin_manager.get_prefix()
+        return (
+            "🔧 **Префикс команд**\n\n"
+            f"Текущий: `{prefix}`\n\n"
+            f"Изменить:\n`{prefix}set prefix !`\n\n"
+            "Префикс должен быть ровно 1 символ."
+        )
+
+    def _settings_section_spam(self):
+        prefix = self.client.plugin_manager.get_prefix()
+        spam_delay = self.db.get(SETTINGS_NS, "spam_delay", 0.1)
+        return (
+            "⏱ **Спам/задержки**\n\n"
+            f"spam_delay: `{spam_delay}` сек.\n\n"
+            f"Изменить:\n`{prefix}set spam_delay 0.25`"
+        )
+
+    def _settings_section_fetch(self):
+        return (
+            "⬡ **Кастомизация .fetch**\n\n"
+            "Файл: `userbot/appearance.py`\n\n"
+            "Менять там:\n"
+            "- `FETCH_FIELD_ORDER` — порядок/скрытие строк\n"
+            "- `FETCH_LABELS` — подписи строк\n"
+            "- `FETCH_ROW_TEMPLATE` — вид строки\n"
+            "- `FETCH_TITLE` — заголовок\n"
+            "- `FETCH_LOGO` — ASCII-логотип"
+        )
+
+    def _settings_section_ping(self):
+        prefix = self.client.plugin_manager.get_prefix()
+        template = self.db.get(SETTINGS_NS, "ping_template", appearance.PING_TEMPLATE)
+        command_name = f"p_{secrets.token_hex(5)}"
+        self.db.set(SETTINGS_NS, "ping_template_command", command_name)
+        return (
+            "🏓 **Кастомизация .ping**\n\n"
+            f"Текущий шаблон:\n`{template}`\n\n"
+            "Сгенерированная команда для изменения:\n"
+            f"`{prefix}{command_name} 🏓 Pong\\n⚡ Отклик: {{ping}}\\n⏱ Аптайм: {{uptime}}`\n\n"
+            f"Сбросить:\n`{prefix}{command_name} reset`\n\n"
+            "Доступные переменные: `{title}`, `{ping}`, `{uptime}`.\n"
+            "Для новой строки пиши `\\n`."
+        )
+
+    async def _handle_ping_template_command(self, event):
+        prefix = self.client.plugin_manager.get_prefix()
+        command_name = self.db.get(SETTINGS_NS, "ping_template_command")
+        if not command_name:
+            return False
+
+        text = event.text.strip()
+        command = f"{prefix}{command_name}"
+        if text != command and not text.startswith(f"{command} "):
+            return False
+
+        template = text[len(command):].strip()
+        if not template:
+            await event.edit(
+                "❌ Напиши шаблон после команды.\n\n"
+                f"Пример:\n`{command} 🏓 Pong\\n⚡ Отклик: {{ping}}\\n⏱ Аптайм: {{uptime}}`"
+            )
+            return True
+
+        await self._save_ping_template(event, template)
+        return True
+
+    async def _save_ping_template(self, event, template):
+        if template.lower() in {"reset", "default", "-r", "--reset"}:
+            self.db.delete(SETTINGS_NS, "ping_template")
+            await event.edit("✅ Шаблон `.ping` сброшен.")
+            return
+
+        template = template.replace("\\n", "\n")
+        try:
+            preview = template.format(title=self.t("ping.title"), ping="123 ms", uptime="1h 23m")
+        except KeyError as exc:
+            await event.edit(
+                f"❌ Неизвестная переменная: `{exc.args[0]}`\n"
+                "Можно использовать только: `{title}`, `{ping}`, `{uptime}`."
+            )
+            return
+        except ValueError as exc:
+            await event.edit(f"❌ Ошибка шаблона: {exc}")
+            return
+
+        self.db.set(SETTINGS_NS, "ping_template", template)
+        await event.edit("✅ Шаблон `.ping` сохранён.\n\nПревью:\n" + preview)
+
+    def _settings_section_aliases(self):
+        prefix = self.client.plugin_manager.get_prefix()
+        return (
+            "🔁 **Алиасы**\n\n"
+            f"Показать: `{prefix}aliases`\n"
+            f"Добавить: `{prefix}addalias p ping`\n"
+            f"Удалить: `{prefix}delalias p`\n"
+            f"Очистить: `{prefix}delalias -c`"
+        )
+
+    def _settings_section_status(self):
+        prefix = self.client.plugin_manager.get_prefix()
+        lang = self.client.i18n.get_lang()
+        spam_delay = self.db.get(SETTINGS_NS, "spam_delay", 0.1)
+        return (
+            "📌 **Текущий статус**\n\n"
+            f"- Префикс: `{prefix}`\n"
+            f"- Язык: `{lang}`\n"
+            f"- spam_delay: `{spam_delay}`\n"
+            f"- Модулей: `{len(self.client.plugin_manager.modules)}`\n"
+            f"- Команд: `{len(self.client.plugin_manager.command_registry)}`"
         )
 
     @command(name="set", prefix=".")
@@ -195,6 +407,31 @@ class SettingsModule(Module):
             await event.edit(f"✅ Префикс команд успешно изменён на `{val_str}`")
         else:
             await event.edit(f"❌ Неизвестный параметр: `{key}`. Доступные: spam_delay, prefix")
+
+    @command(name="setping", prefix=".")
+    async def setping_cmd(self, event):
+        """Sets the .ping output template. Usage: .setping <template|reset>"""
+        if not event.is_self:
+            return
+
+        template = event.args_raw.strip()
+        prefix = self.client.plugin_manager.get_prefix()
+        if not template:
+            current = self.db.get(SETTINGS_NS, "ping_template", appearance.PING_TEMPLATE)
+            await event.edit(
+                "🏓 **Шаблон .ping**\n\n"
+                f"Текущий:\n`{current}`\n\n"
+                f"Изменить:\n`{prefix}setping 🏓 Pong\\n⚡ {{ping}}\\n⏱ {{uptime}}`\n\n"
+                f"Сбросить:\n`{prefix}setping reset`"
+            )
+            return
+
+        if template.lower() in {"reset", "default", "-r", "--reset"}:
+            self.db.delete(SETTINGS_NS, "ping_template")
+            await event.edit("✅ Шаблон `.ping` сброшен.")
+            return
+
+        await self._save_ping_template(event, template)
 
     @command(name="folders", prefix=".")
     async def folders_cmd(self, event):
@@ -300,9 +537,157 @@ class SettingsModule(Module):
             return
 
         import maxlib.media
+        import maxlib.entities
+        import maxlib.links
 
         prefix = self.client.plugin_manager.get_prefix()
         args = event.args
+        raw_requested = len(args) > 1 and args[1].lower() == "raw"
+
+        def format_user_profile(user, requested_id, extra_lines=None):
+            raw = user.raw
+            lines = [
+                "👤 **Профиль MAX**",
+            ]
+            if extra_lines:
+                lines.extend(extra_lines)
+            lines.extend([
+                f"- **Requested**: `{requested_id}`",
+                f"- **ID**: `{user.id or requested_id}`",
+                f"- **Имя**: {user.name or '—'}",
+                f"- **First name**: {user.first_name or '—'}",
+                f"- **Last name**: {user.last_name or '—'}",
+                f"- **Username/link**: @{user.link}" if user.link else "- **Username/link**: —",
+                f"- **Bio**: {user.bio or '—'}",
+                f"- **Bot**: {user.is_bot}",
+            ])
+
+            for key in (
+                "status",
+                "accountStatus",
+                "country",
+                "lastSeen",
+                "online",
+                "verified",
+                "phone",
+                "photoId",
+                "avatarUrl",
+                "photo",
+                "baseUrl",
+                "baseRawUrl",
+            ):
+                value = raw.get(key)
+                if value not in (None, "", [], {}):
+                    lines.append(f"- **{key}**: `{utils.truncate(value, 500)}`")
+            return "\n".join(lines)
+
+        async def send_raw_profile(title, requested_id, raw):
+            import json
+            raw_json = json.dumps(raw, indent=2, ensure_ascii=False, default=str)
+            await event.edit(
+                f"👤 **{title}**\n"
+                f"ID: `{requested_id}`\n"
+                f"```json\n{utils.truncate(raw_json, 3200)}\n```"
+            )
+
+        def contact_from_resolve_payload(payload):
+            for key in ("contact", "profile"):
+                value = payload.get(key)
+                if isinstance(value, dict):
+                    return value
+            user = payload.get("user")
+            if isinstance(user, dict):
+                contact = user.get("contact")
+                if isinstance(contact, dict):
+                    return contact
+                return user
+            if isinstance(payload.get("id"), (int, str)) and isinstance(payload.get("names"), list):
+                return payload
+            return None
+
+        async def show_profile_by_id(user_id, requested_id=None, extra_lines=None):
+            await event.edit(f"⏳ Получаю профиль `{user_id}`...")
+            try:
+                users = await self.client.get_user_entities([user_id])
+                if not users:
+                    await event.edit(f"❌ Профиль `{user_id}` не найден.")
+                    return
+                user = users[0]
+                if raw_requested:
+                    await send_raw_profile("Raw Profile JSON", user_id, user.raw)
+                    return
+
+                await event.edit(format_user_profile(user, requested_id or user_id, extra_lines))
+            except Exception as e:
+                await event.edit(f"❌ Error: {e}")
+
+        async def show_profile_by_link(link):
+            await event.edit(f"⏳ Резолвлю ссылку `{link}`...")
+            try:
+                normalized = maxlib.links.normalize_link(link)
+                parsed = maxlib.links.parse_link(normalized)
+                chat_id = parsed.chat_id
+                if chat_id and chat_id.isdigit():
+                    viewer_id = int(self.client.viewer_id)
+                    contact_id = viewer_id ^ int(chat_id)
+                    await show_profile_by_id(
+                        str(contact_id),
+                        requested_id=normalized,
+                        extra_lines=[
+                            f"- **URL chatId**: `{chat_id}`",
+                            f"- **viewerId**: `{viewer_id}`",
+                            f"- **resolved contactId**: `{contact_id}`",
+                        ],
+                    )
+                    return
+
+                response = await self.client.resolve_link(normalized)
+                if not isinstance(response, dict):
+                    await event.edit(f"❌ MAX вернул пустой ответ для `{normalized}`.")
+                    return
+                payload = maxlib.links.link_payload_from_resolve_response(response)
+                if raw_requested:
+                    await send_raw_profile("Raw Link Resolve JSON", normalized, response)
+                    return
+
+                contact = contact_from_resolve_payload(payload)
+                if contact is not None:
+                    user = maxlib.entities.User(contact)
+                    await event.edit(
+                        f"🔗 **Ссылка**: `{normalized}`\n"
+                        f"{format_user_profile(user, normalized)}"
+                    )
+                    return
+
+                chat = payload.get("chat")
+                if isinstance(chat, dict):
+                    import json
+                    raw_json = json.dumps(chat, indent=2, ensure_ascii=False, default=str)
+                    await event.edit(
+                        "💬 **Ссылка ведет на чат, не напрямую на contactId**\n"
+                        f"- **URL**: `{normalized}`\n"
+                        f"- **chatId**: `{chat.get('id') or chat.get('chatId') or '—'}`\n"
+                        f"- **title**: {chat.get('title') or chat.get('name') or '—'}\n"
+                        f"```json\n{utils.truncate(raw_json, 3200)}\n```"
+                    )
+                    return
+
+                import json
+                raw_json = json.dumps(response, indent=2, ensure_ascii=False, default=str)
+                await event.edit(
+                    f"❌ В resolve-ответе нет contact/chat для `{normalized}`.\n"
+                    f"```json\n{utils.truncate(raw_json, 3200)}\n```"
+                )
+            except Exception as e:
+                await event.edit(f"❌ Error: {e}")
+
+        if args and maxlib.links.is_max_web_link(args[0]):
+            await show_profile_by_link(args[0])
+            return
+
+        if args and args[0].isdigit():
+            await show_profile_by_id(args[0])
+            return
 
         if not args:
             await event.edit(f"⏳ {self.t('profile.fetching')}")
@@ -457,6 +842,10 @@ class SettingsModule(Module):
             usage = (
                 f"ℹ️ **Доступные команды**:\n"
                 f"- `{prefix}profile` — просмотр профиля\n"
+                f"- `{prefix}profile <id>` — посмотреть профиль пользователя по ID\n"
+                f"- `{prefix}profile <id> raw` — сырые данные профиля по ID\n"
+                f"- `{prefix}profile <url>` — посмотреть, куда ведет ссылка MAX\n"
+                f"- `{prefix}profile <url> raw` — сырые данные resolve ссылки\n"
                 f"- `{prefix}profile name <имя> [фамилия]` — изменить имя\n"
                 f"- `{prefix}profile bio <о себе>` — изменить описание\n"
                 f"- `{prefix}profile username <юзернейм>` — изменить ссылку\n"
@@ -466,6 +855,10 @@ class SettingsModule(Module):
                 if self.client.i18n.get_lang() == "ru"
                 else f"ℹ️ **Available commands**:\n"
                      f"- `{prefix}profile` — view profile\n"
+                     f"- `{prefix}profile <id>` — view a user profile by ID\n"
+                     f"- `{prefix}profile <id> raw` — view raw profile data by ID\n"
+                     f"- `{prefix}profile <url>` — resolve a MAX link\n"
+                     f"- `{prefix}profile <url> raw` — view raw link resolve data\n"
                      f"- `{prefix}profile name <first> [last]` — change name\n"
                      f"- `{prefix}profile bio <text>` — change description\n"
                      f"- `{prefix}profile username <link>` — change username\n"

@@ -32,6 +32,10 @@ database.json
 userbot/loaded_modules/*
 !userbot/loaded_modules/__init__.py
 
+# Custom plugins
+userbot/custom_plugins/*
+!userbot/custom_plugins/__init__.py
+
 # Test/cache output
 .pytest_cache/
 .mypy_cache/

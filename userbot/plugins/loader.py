@@ -17,6 +17,12 @@ class LoaderModule(Module):
             safe_name += ".py"
         return self.client.plugin_manager.loaded_modules_dir / safe_name
 
+    def _custom_module_path(self, name):
+        safe_name = utils.normalize_module_name(name)
+        if not safe_name.endswith(".py"):
+            safe_name += ".py"
+        return self.client.plugin_manager.custom_plugins_dir / safe_name
+
     async def _download(self, url):
         def fetch():
             request = urllib.request.Request(
@@ -71,6 +77,55 @@ class LoaderModule(Module):
             await event.edit(
                 self.t(
                     "loader.loaded",
+                    modules=", ".join(utils.escape_html(item.__class__.__name__) for item in loaded),
+                )
+            )
+        except Exception as exc:
+            await event.edit(self.t("loader.load_failed", error=utils.escape_html(exc)))
+
+    @command(name="mload", prefix=".")
+    async def mload_cmd(self, event):
+        """path or url - permanently load a Python module into custom_plugins."""
+        if not event.is_self:
+            return
+
+        if not event.args:
+            await event.edit(
+                self.t(
+                    "loader.usage_mload",
+                    prefix=utils.escape_html(self.client.plugin_manager.get_prefix()),
+                )
+            )
+            return
+
+        source = event.args_raw.strip()
+        manager = self.client.plugin_manager
+
+        try:
+            if source.startswith(("http://", "https://")):
+                await event.edit(self.t("loader.downloading"))
+                code = await self._download(source)
+                name = Path(source.split("?", 1)[0]).name or "remote_module.py"
+                target = self._custom_module_path(name)
+                target.write_text(code, encoding="utf-8")
+            else:
+                source_path = Path(source).expanduser()
+                if not source_path.is_absolute():
+                    source_path = Path(os.getcwd()) / source_path
+                if not source_path.exists():
+                    await event.edit(self.t("loader.file_not_found", path=utils.escape_html(source)))
+                    return
+                target = self._custom_module_path(source_path.name)
+                shutil.copyfile(source_path, target)
+
+            loaded = manager.load_plugin_file(target)
+            if not loaded:
+                await event.edit(self.t("loader.no_classes"))
+                return
+
+            await event.edit(
+                self.t(
+                    "loader.mloaded",
                     modules=", ".join(utils.escape_html(item.__class__.__name__) for item in loaded),
                 )
             )

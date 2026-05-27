@@ -1,4 +1,5 @@
 import maxlib.media
+import maxlib.links
 from userbot.manager import Module, command
 
 
@@ -102,6 +103,31 @@ class MediaModule(Module):
             await event.edit("✅ Audio sent successfully!")
         except Exception as e:
             await event.edit(f"❌ Error sending audio: {e}")
+
+    @command(name="contact")
+    async def contact_cmd(self, event):
+        """Sends a contact card. Usage: .contact <contact_id|web.max.ru/dialog_id>"""
+        if not event.is_self:
+            return
+
+        target = event.args_raw.strip()
+        if not target:
+            await event.edit("❌ Usage: .contact <contact_id|web.max.ru/dialog_id>")
+            return
+
+        try:
+            contact_id = target
+            if maxlib.links.is_max_web_link(target):
+                resolved = maxlib.links.contact_id_from_dialog_link(target, self.client.viewer_id)
+                if resolved is None:
+                    await event.edit("❌ URL не похож на личный диалог MAX с числовым chatId.")
+                    return
+                contact_id = resolved
+
+            await self.client.send_contact(event.chat_id, contact_id)
+            await event.edit("✅ Contact sent.")
+        except Exception as e:
+            await event.edit(f"❌ Error sending contact: {e}")
 
     @command(name="download")
     async def download_cmd(self, event):

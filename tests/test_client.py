@@ -109,6 +109,30 @@ class ClientHelpersTest(unittest.IsolatedAsyncioTestCase):
             ),
         )
 
+    async def test_send_contact_sends_contact_attachment(self) -> None:
+        client = maxlib.client.MaxClient("token", "viewer", "device")
+        calls = []
+
+        async def send_request(request):
+            calls.append(request)
+            return {"sent": True}
+
+        client.send_request = send_request
+
+        result = await client.send_contact("chat", "123")
+
+        self.assertEqual(result, {"sent": True})
+        self.assertEqual(
+            calls,
+            [
+                maxlib.protocol.send_message_request(
+                    "chat",
+                    "",
+                    attaches=[maxlib.protocol.contact_attachment(123)],
+                )
+            ],
+        )
+
     async def test_download_lookup_methods_use_protocol_helpers(self) -> None:
         client = maxlib.client.MaxClient("token", "viewer", "device")
         calls = []
@@ -250,6 +274,14 @@ class ClientHelpersTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await client.delete_messages("chat", ["m1"], for_everyone=False), {"ok": True})
         self.assertEqual(await client.pin_message("chat", "m1", pin=False, notify=False), {"ok": True})
         self.assertEqual(await client.set_typing("chat", action="TYPING"), {"ok": True})
+        self.assertEqual(await client.create_call_link("conv1"), {"ok": True})
+        self.assertEqual(await client.resolve_call_link("joincall/abc"), {"ok": True})
+        self.assertEqual(await client.get_call_settings("conv1"), {"ok": True})
+        self.assertEqual(await client.update_call_name("conv1", "Weekly"), {"ok": True})
+        self.assertEqual(await client.update_call_permissions("conv1", audio_enabled=True), {"ok": True})
+        self.assertEqual(await client.update_call_settings("conv1", call_name="Weekly"), {"ok": True})
+        self.assertEqual(await client.call_start("conv1", [140442136], '{"deviceId":"device"}'), {"ok": True})
+        self.assertEqual(await client.call_join(joinLink="joincall/abc", isVideo=True), {"ok": True})
 
         self.assertEqual(
             calls,
@@ -260,6 +292,50 @@ class ClientHelpersTest(unittest.IsolatedAsyncioTestCase):
                 maxlib.protocol.delete_messages_request("chat", ["m1"], for_everyone=False),
                 maxlib.protocol.pin_message_request("chat", "m1", pin=False, notify=False),
                 maxlib.protocol.typing_request("chat", action="TYPING"),
+                maxlib.protocol.create_call_link_request("conv1"),
+                maxlib.protocol.resolve_call_link_request("joincall/abc"),
+                maxlib.protocol.get_call_settings_request("conv1"),
+                maxlib.protocol.update_call_name_request("conv1", "Weekly"),
+                maxlib.protocol.update_call_permissions_request("conv1", audio_enabled=True),
+                maxlib.protocol.update_call_settings_request("conv1", call_name="Weekly"),
+                maxlib.protocol.call_start_request("conv1", [140442136], '{"deviceId":"device"}'),
+                maxlib.protocol.call_join_request(joinLink="joincall/abc", isVideo=True),
+            ],
+        )
+
+    async def test_save_call_settings_splits_name_and_permissions(self) -> None:
+        client = maxlib.client.MaxClient("token", "viewer", "device")
+        calls = []
+
+        async def send_request(request):
+            calls.append(request)
+            return {"opcode": request.opcode}
+
+        client.send_request = send_request
+
+        result = await client.save_call_settings(
+            "conv1",
+            call_name="Weekly",
+            audio_enabled=True,
+            waiting_hall=False,
+        )
+
+        self.assertEqual(
+            result,
+            {
+                "name": {"opcode": maxlib.protocol.OPCODE_UPDATE_CALL_NAME},
+                "permissions": {"opcode": maxlib.protocol.OPCODE_UPDATE_CALL_PERMISSIONS},
+            },
+        )
+        self.assertEqual(
+            calls,
+            [
+                maxlib.protocol.update_call_name_request("conv1", "Weekly"),
+                maxlib.protocol.update_call_permissions_request(
+                    "conv1",
+                    audio_enabled=True,
+                    waiting_hall=False,
+                ),
             ],
         )
 

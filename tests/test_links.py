@@ -58,6 +58,13 @@ class LinkHelpersTest(unittest.TestCase):
             {"chatId": "chat"},
         )
 
+    def test_contact_id_from_dialog_link_uses_viewer_xor_chat_id(self) -> None:
+        self.assertEqual(
+            maxlib.links.contact_id_from_dialog_link("https://web.max.ru/140442136", 67598148),
+            "207195484",
+        )
+        self.assertIsNone(maxlib.links.contact_id_from_dialog_link("https://web.max.ru/join/abc", 67598148))
+
 
 if __name__ == "__main__":
     unittest.main()

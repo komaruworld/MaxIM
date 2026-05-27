@@ -101,6 +101,14 @@ def chat_id_from_link(link: str) -> str | None:
     return parse_link(link).chat_id
 
 
+def contact_id_from_dialog_link(link: str, viewer_id: int | str) -> str | None:
+    """Extracts the peer contact id from a numeric dialog URL for a viewer."""
+    chat_id = chat_id_from_link(link)
+    if chat_id is None or not chat_id.isdigit():
+        return None
+    return str(int(viewer_id) ^ int(chat_id))
+
+
 def message_id_from_link(link: str) -> str | None:
     """Extracts a message id from a MAX web chat URL."""
     return parse_link(link).message_id

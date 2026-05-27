@@ -28,6 +28,22 @@ class EntityWrappersTest(unittest.TestCase):
         self.assertEqual(maxlib.entities.User({"displayName": "Visible"}).name, "Visible")
         self.assertEqual(maxlib.entities.User({"username": "visible"}).link, "visible")
 
+    def test_user_wrapper_reads_max_contact_names(self) -> None:
+        user = maxlib.entities.User(
+            {
+                "id": 140442136,
+                "names": [
+                    {"type": "LOCAL", "firstName": "Local"},
+                    {"type": "ONEME", "firstName": "Max", "lastName": "User"},
+                ],
+            }
+        )
+
+        self.assertEqual(user.id, 140442136)
+        self.assertEqual(user.name, "Max User")
+        self.assertEqual(user.first_name, "Max")
+        self.assertEqual(user.last_name, "User")
+
     def test_chat_wrapper_reads_common_chat_fields(self) -> None:
         chat = maxlib.entities.Chat(
             {
@@ -80,6 +96,9 @@ class EntityWrappersTest(unittest.TestCase):
         users = maxlib.entities.users_from_response(
             {"payload": {"profiles": {"u1": {"id": "u1"}, "u2": {"userId": "u2"}}}}
         )
+        contacts = maxlib.entities.users_from_response(
+            {"contacts": [{"id": "contact1"}]}
+        )
         chats = maxlib.entities.chats_from_response(
             {"result": {"chats": [{"chatId": "c1"}, {"chatId": "c2"}]}}
         )
@@ -91,6 +110,7 @@ class EntityWrappersTest(unittest.TestCase):
         )
 
         self.assertEqual([user.id for user in users], ["u1", "u2"])
+        self.assertEqual([contact.id for contact in contacts], ["contact1"])
         self.assertEqual([chat.id for chat in chats], ["c1", "c2"])
         self.assertEqual([organization.id for organization in organizations], ["org1"])
         self.assertEqual([folder.id for folder in folders], ["f1", "f2"])

@@ -1,6 +1,13 @@
-from userbot.manager import Module, command
-from userbot import utils
+import logging
 import time
+
+from userbot.manager import Module, SETTINGS_NS, command
+from userbot import appearance
+from userbot import utils
+
+
+logger = logging.getLogger(__name__)
+
 
 class PingModule(Module):
     """A standard ping and system uptime module matching the user's aesthetic requirements."""
@@ -20,13 +27,14 @@ class PingModule(Module):
             uptime_str = utils.format_uptime(self.client.uptime)
             
             # Шаг 3: Изменяем сообщение ВСЕГО ОДИН РАЗ, выводя сразу красивый результат
-            response_text = (
-                f"{self.t('ping.title')}\n"
-                f"⚡️ Ping: {latency_str}\n"
-                f"🕒 {self.t('info.uptime')}: {uptime_str}"
+            template = self.db.get(SETTINGS_NS, "ping_template", appearance.PING_TEMPLATE)
+            response_text = template.format(
+                title=self.t("ping.title"),
+                ping=latency_str,
+                uptime=uptime_str,
             )
             await event.edit(response_text)
             
-        except Exception as e:
-            print(f"[Ping Module] Error running ping command: {e}")
-            raise e
+        except Exception as error:
+            logger.exception("Ping command failed: %s", error)
+            raise

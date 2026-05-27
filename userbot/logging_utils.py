@@ -1,5 +1,16 @@
 import logging
+import sys
 from collections import deque
+from logging import handlers
+
+import maxlib.paths
+
+
+LOG_DIR = maxlib.paths.project_path("logs")
+LOG_FILE = LOG_DIR / "userbot.log"
+LOG_FORMAT = "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s"
+LOG_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+
 
 class MemoryLoggingHandler(logging.Handler):
     """A standard logging Handler that stores log messages in a thread-safe deque buffer."""
@@ -15,16 +26,37 @@ class MemoryLoggingHandler(logging.Handler):
         except Exception:
             self.handleError(record)
 
+
 # Global logging handlers
 memory_handler = MemoryLoggingHandler(capacity=300)
-memory_handler.setFormatter(logging.Formatter('[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s', '%H:%M:%S'))
+memory_handler.setFormatter(logging.Formatter(LOG_FORMAT, LOG_DATE_FORMAT))
 
-# Configure root logger to output to our memory handler as well
-root_logger = logging.getLogger()
-root_logger.setLevel(logging.INFO)
-# Avoid duplicate handlers if reloaded
-if memory_handler not in root_logger.handlers:
+
+def configure_logging(level=logging.INFO):
+    """Configures console, file, and in-memory runtime logging."""
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+    formatter = logging.Formatter(LOG_FORMAT, LOG_DATE_FORMAT)
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setFormatter(formatter)
+
+    file_handler = handlers.RotatingFileHandler(
+        LOG_FILE,
+        maxBytes=2 * 1024 * 1024,
+        backupCount=5,
+        encoding="utf-8",
+    )
+    file_handler.setFormatter(formatter)
+
+    root_logger = logging.getLogger()
+    root_logger.handlers.clear()
+    root_logger.setLevel(level)
+    root_logger.addHandler(console_handler)
+    root_logger.addHandler(file_handler)
     root_logger.addHandler(memory_handler)
+
+    return LOG_FILE
+
 
 def get_logs():
     """Returns a list of captured logs."""

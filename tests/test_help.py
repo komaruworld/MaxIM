@@ -5,6 +5,7 @@ from unittest import mock
 
 import userbot.client
 import userbot.manager
+import userbot.modulekit
 
 
 class FakeEvent:
@@ -58,6 +59,48 @@ class HelpModuleTest(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(missing_commands, [])
         self.assertEqual(missing_modules, [])
+
+    async def test_help_uses_modulekit_metadata(self) -> None:
+        @userbot.modulekit.module(name="Custom Tools", description="Описание из модуля.")
+        class CustomToolsModule(userbot.modulekit.Module):
+            @userbot.modulekit.command(
+                name="hello",
+                description="Описание команды из декоратора.",
+                usage=".hello",
+            )
+            async def hello_cmd(self, event):
+                await event.edit("hello")
+
+        self.manager.register_module(CustomToolsModule)
+
+        event = FakeEvent(".help")
+        await self.manager.command_registry[".help"](event)
+
+        self.assertIn("📦 Системные", event.edited_text)
+        self.assertIn("📦 Утилиты", event.edited_text)
+        self.assertIn("📦 Приколы", event.edited_text)
+        self.assertIn("📦 Другое", event.edited_text)
+        self.assertNotIn("Описание из модуля.", event.edited_text)
+        self.assertIn(".hello", event.edited_text)
+        self.assertIn(".contact", event.edited_text)
+
+        module_event = FakeEvent(".help custom tools")
+        await self.manager.command_registry[".help"](module_event)
+
+        self.assertIn("📦 Custom Tools", module_event.edited_text)
+        self.assertIn("Описание из модуля.", module_event.edited_text)
+
+        group_event = FakeEvent(".help утилиты")
+        await self.manager.command_registry[".help"](group_event)
+
+        self.assertIn("📦 Утилиты", group_event.edited_text)
+        self.assertIn(".contact", group_event.edited_text)
+
+        command_event = FakeEvent(".help hello")
+        await self.manager.command_registry[".help"](command_event)
+
+        self.assertIn("Описание команды из декоратора.", command_event.edited_text)
+        self.assertIn(".hello", command_event.edited_text)
 
 
 if __name__ == "__main__":

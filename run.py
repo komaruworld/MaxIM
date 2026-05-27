@@ -4,38 +4,28 @@ import os
 import signal
 import sys
 from userbot import utils
-from userbot.logging_utils import memory_handler
+from userbot.logging_utils import configure_logging
 from userbot.client import UserbotClient
 from userbot.manager import PluginManager
 
-# Setup basic logging to console and in-memory handler
-logging.basicConfig(
-    level=logging.INFO,
-    format='[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s',
-    datefmt='%H:%M:%S',
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        memory_handler
-    ]
-)
+LOG_FILE = configure_logging()
 logger = logging.getLogger("Runner")
-from userbot.logging_utils import install_log_capture
 
 async def main():
-    install_log_capture()
-    print("\033[95m========================================\033[0m")
-    print("\033[95m\033[1m      web.max.ru Python Userbot         \033[0m")
-    print("\033[95m========================================\033[0m")
+    logger.info("========================================")
+    logger.info("      web.max.ru Python Userbot")
+    logger.info("========================================")
+    logger.info("Runtime log file: %s", LOG_FILE)
 
     session_file = os.getenv("MAXIM_SESSION_FILE", "session.json")
     if not os.path.exists(session_file):
-        print(f"\033[91m[ERROR]\033[0m Session file '{session_file}' not found in the workspace!")
-        print("\033[94m[INFO]\033[0m Please run extraction script first: python3 save_session.py")
+        logger.error("Session file '%s' not found in the workspace.", session_file)
+        logger.info("Please run extraction script first: python3 save_session.py")
         sys.exit(1)
 
     try:
         # Step 1: Load session details from JSON
-        print(f"\033[94m[INFO]\033[0m Loading session configuration from {session_file}...")
+        logger.info("Loading session configuration from %s.", session_file)
         session = utils.load_session(session_file)
 
         # Step 2: Initialize Core Client
@@ -55,8 +45,8 @@ async def main():
         # Step 5: Start client session
         await client.start()
 
-        print("\n\033[92m[SUCCESS]\033[0m Userbot successfully started!")
-        print("\033[94m[INFO]\033[0m Press Ctrl+C to terminate.")
+        logger.info("Userbot successfully started.")
+        logger.info("Press Ctrl+C to terminate.")
 
         # Keep running until cancelled
         # Set up shutdown event
@@ -64,7 +54,7 @@ async def main():
 
         # Define signal handler for graceful exit
         def ask_to_stop():
-            print("\n\033[93m[WARN]\033[0m Shutting down userbot...")
+            logger.warning("Shutting down userbot.")
             stop_event.set()
 
         client.shutdown_callback = ask_to_stop
@@ -82,10 +72,10 @@ async def main():
 
         # Stop client
         await client.stop()
-        print("\033[92m[SUCCESS]\033[0m Shutdown complete. Goodbye!")
+        logger.info("Shutdown complete. Goodbye.")
 
     except Exception as e:
-        print(f"\n\033[91m[ERROR]\033[0m Fatal error starting userbot: {e}")
+        logger.exception("Fatal error starting userbot: %s", e)
         sys.exit(1)
 
 if __name__ == "__main__":
@@ -93,4 +83,4 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\n\033[93m[WARN]\033[0m Userbot terminated by keyboard interrupt.")
+        logger.warning("Userbot terminated by keyboard interrupt.")

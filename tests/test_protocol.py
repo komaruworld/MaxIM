@@ -296,6 +296,80 @@ class ProtocolPayloadTest(unittest.TestCase):
                 maxlib.protocol.delete_call_history_payload(["history"]),
             ),
             (
+                maxlib.protocol.create_call_link_request("conversation"),
+                maxlib.protocol.OPCODE_CREATE_CALL_LINK,
+                maxlib.protocol.create_call_link_payload("conversation"),
+            ),
+            (
+                maxlib.protocol.update_call_permissions_request(
+                    "conversation",
+                    audio_enabled=True,
+                    video_enabled=False,
+                    screen_share_enabled=False,
+                    record_allowed=True,
+                    waiting_hall=True,
+                ),
+                maxlib.protocol.OPCODE_UPDATE_CALL_PERMISSIONS,
+                maxlib.protocol.update_call_permissions_payload(
+                    "conversation",
+                    audio_enabled=True,
+                    video_enabled=False,
+                    screen_share_enabled=False,
+                    record_allowed=True,
+                    waiting_hall=True,
+                ),
+            ),
+            (
+                maxlib.protocol.update_call_name_request("conversation", "Standup"),
+                maxlib.protocol.OPCODE_UPDATE_CALL_NAME,
+                maxlib.protocol.update_call_name_payload("conversation", "Standup"),
+            ),
+            (
+                maxlib.protocol.update_call_settings_request(
+                    "conversation",
+                    call_name="Standup",
+                    mute_audio=2,
+                    waiting_hall=True,
+                ),
+                maxlib.protocol.OPCODE_UPDATE_CALL_SETTINGS,
+                maxlib.protocol.update_call_settings_payload(
+                    "conversation",
+                    call_name="Standup",
+                    mute_audio=2,
+                    waiting_hall=True,
+                ),
+            ),
+            (
+                maxlib.protocol.call_start_request(
+                    "conversation",
+                    [140442136],
+                    '{"deviceId":"device"}',
+                    is_video=False,
+                ),
+                maxlib.protocol.OPCODE_CALL_START,
+                maxlib.protocol.call_start_payload(
+                    "conversation",
+                    [140442136],
+                    '{"deviceId":"device"}',
+                    is_video=False,
+                ),
+            ),
+            (
+                maxlib.protocol.resolve_call_link_request("joincall/link"),
+                maxlib.protocol.OPCODE_RESOLVE_CALL_LINK,
+                maxlib.protocol.resolve_call_link_payload("joincall/link"),
+            ),
+            (
+                maxlib.protocol.get_call_settings_request("conversation"),
+                maxlib.protocol.OPCODE_GET_CALL_SETTINGS,
+                maxlib.protocol.get_call_settings_payload("conversation"),
+            ),
+            (
+                maxlib.protocol.call_join_request(joinLink="joincall/link", isVideo=True),
+                maxlib.protocol.OPCODE_CALL_JOIN,
+                maxlib.protocol.call_join_payload(joinLink="joincall/link", isVideo=True),
+            ),
+            (
                 maxlib.protocol.add_reaction_request("chat", "msg", "smile"),
                 maxlib.protocol.OPCODE_ADD_REACTION,
                 maxlib.protocol.add_reaction_payload("chat", "msg", "smile"),
@@ -556,12 +630,14 @@ class ProtocolPayloadTest(unittest.TestCase):
             },
         )
         self.assertEqual(
-            maxlib.protocol.contact_attachment("contact-id"),
+            maxlib.protocol.contact_attachment("123"),
             {
-                "type": maxlib.protocol.ATTACHMENT_TYPE_CONTACT,
-                "id": "contact-id",
+                "_type": maxlib.protocol.ATTACHMENT_TYPE_CONTACT,
+                "contactId": 123,
             },
         )
+        with self.assertRaises(ValueError):
+            maxlib.protocol.contact_attachment("contact-id")
         self.assertEqual(
             maxlib.protocol.location_attachment(55.7558, 37.6173),
             {
@@ -663,6 +739,72 @@ class ProtocolPayloadTest(unittest.TestCase):
             {"historyIds": ["call1"]},
         )
         self.assertEqual(
+            maxlib.protocol.create_call_link_payload("conv1"),
+            {"conversationId": "conv1"},
+        )
+        self.assertEqual(maxlib.protocol.call_mute_state(True), maxlib.protocol.CALL_MUTE_UNMUTED)
+        self.assertEqual(maxlib.protocol.call_mute_state(False), maxlib.protocol.CALL_MUTE_PERMANENT)
+        self.assertEqual(
+            maxlib.protocol.call_mute_state(False, permanent=False),
+            maxlib.protocol.CALL_MUTE_MUTED,
+        )
+        self.assertEqual(
+            maxlib.protocol.update_call_permissions_payload(
+                "conv1",
+                audio_enabled=True,
+                video_enabled=False,
+                screen_share_enabled=False,
+                record_allowed=True,
+                waiting_hall=True,
+            ),
+            {
+                "conversationId": "conv1",
+                "muteAudio": maxlib.protocol.CALL_MUTE_UNMUTED,
+                "muteVideo": maxlib.protocol.CALL_MUTE_PERMANENT,
+                "muteScreenSharing": maxlib.protocol.CALL_MUTE_PERMANENT,
+                "onlyAdminCanRecord": False,
+                "waitingHall": True,
+            },
+        )
+        self.assertEqual(
+            maxlib.protocol.update_call_name_payload("conv1", "Weekly"),
+            {"conversationId": "conv1", "callName": "Weekly"},
+        )
+        self.assertEqual(
+            maxlib.protocol.update_call_settings_payload(
+                "conv1",
+                chat_id="chat1",
+                call_name="Weekly",
+                mute_audio=2,
+                mute_video=0,
+                mute_screen_sharing=1,
+                only_admin_can_record=True,
+                waiting_hall=False,
+            ),
+            {
+                "conversationId": "conv1",
+                "chatId": "chat1",
+                "callName": "Weekly",
+                "muteAudio": 2,
+                "muteVideo": 0,
+                "muteScreenSharing": 1,
+                "onlyAdminCanRecord": True,
+                "waitingHall": False,
+            },
+        )
+        self.assertEqual(
+            maxlib.protocol.resolve_call_link_payload("joincall/abc"),
+            {"link": "joincall/abc"},
+        )
+        self.assertEqual(
+            maxlib.protocol.get_call_settings_payload("conv1"),
+            {"conversationId": "conv1"},
+        )
+        self.assertEqual(
+            maxlib.protocol.call_join_payload(joinLink="joincall/abc", isVideo=True),
+            {"joinLink": "joincall/abc", "isVideo": True},
+        )
+        self.assertEqual(
             maxlib.protocol.add_reaction_payload("chat1", "msg1", "thumbsup"),
             {
                 "chatId": "chat1",
@@ -760,7 +902,7 @@ class ProtocolPayloadTest(unittest.TestCase):
         )
         self.assertEqual(
             maxlib.protocol.user_info_payload(["u1", "u2"]),
-            {"userIds": ["u1", "u2"]},
+            {"contactIds": ["u1", "u2"]},
         )
         self.assertEqual(
             maxlib.protocol.join_chat_payload("c1", invite_link="link"),
