@@ -104,6 +104,7 @@ MAXIM_IMAGE=registry.example.com/group/maxim:latest docker compose up -d
 | `.fetch` | Show account, bot, and system status. |
 | `.ping` | Measure websocket latency. |
 | `.calc expression` | Calculate a basic math expression. |
+| `.bm text` / `.burmalda text` | Hide a message until another user replies to it with `бурмалда`. |
 | `.e code` | Execute Python code in the bot context. |
 | `.e r` | Show raw JSON for the replied message. |
 | `.logs` | Show in-memory logs. |
