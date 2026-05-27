@@ -255,12 +255,9 @@ GitLab CI настроен в `.gitlab-ci.yml`:
 - `compose-check` проверяет `docker-compose.yml`.
 - `build-image` собирает и пушит `$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA`.
 - Для default branch также публикуется `$CI_REGISTRY_IMAGE:latest`.
-- `deploy-compose` - ручной production job, который выполняет
-  `docker compose pull` и `docker compose up -d --remove-orphans`.
 
-Для деплоя нужен runner с доступом к Docker. `session.json` можно положить рядом
-с compose-файлом или передать через protected GitLab CI variable
-`MAXIM_SESSION_JSON`.
+Для деплоя используйте хост с доступом к Docker. `session.json` можно положить
+рядом с compose-файлом или передать через собственную deploy-автоматизацию.
 
 ## Разработка
 

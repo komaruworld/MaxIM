@@ -1,7 +1,6 @@
 stages:
   - test
   - build
-  - deploy
 
 variables:
   IMAGE_TAG: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
@@ -51,19 +50,3 @@ build-image:
         docker tag "$IMAGE_TAG" "$IMAGE_LATEST"
         docker push "$IMAGE_LATEST"
       fi
-
-deploy-compose:
-  image: docker:27-cli
-  stage: deploy
-  rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-      when: manual
-  environment:
-    name: production
-  before_script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-  script:
-    - test -f session.json || printf '%s' "$MAXIM_SESSION_JSON" > session.json
-    - test -s session.json
-    - MAXIM_IMAGE="$IMAGE_LATEST" docker compose pull
-    - MAXIM_IMAGE="$IMAGE_LATEST" docker compose up -d --remove-orphans
