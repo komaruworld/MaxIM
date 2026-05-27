@@ -288,7 +288,7 @@ class PluginManager:
         print(f"\033[92m[SUCCESS]\033[0m Plugins loading finished! Loaded {len(self.modules)} modules.")
 
     async def dispatch(self, event):
-        """Dispatches an MessageEvent. Checks blacklists, matches prefixes and maps custom aliases."""
+        """Dispatches an MessageEvent. Checks blacklists, matches prefixes, maps custom aliases, and runs watchers."""
         text = event.text.strip()
         if not text:
             return
@@ -311,32 +311,44 @@ class PluginManager:
 
         # Verify it starts with our active prefix
         prefix = self.prefix
-        if not cmd_text.startswith(prefix):
-            return
+        is_command = cmd_text.startswith(prefix)
 
-        cmd_name = cmd_text[len(prefix):]
+        if is_command:
+            cmd_name = cmd_text[len(prefix):]
 
-        # 3. Resolve Aliases
-        aliases = self.aliases
-        if cmd_name in aliases:
-            target_cmd = aliases[cmd_name]
-            cmd_text = f"{prefix}{target_cmd}"
-            if len(parts) > 1:
-                text = f"{cmd_text} {parts[1]}"
-            else:
-                text = cmd_text
+            # 3. Resolve Aliases
+            aliases = self.aliases
+            if cmd_name in aliases:
+                target_cmd = aliases[cmd_name]
+                cmd_text = f"{prefix}{target_cmd}"
+                if len(parts) > 1:
+                    text = f"{cmd_text} {parts[1]}"
+                else:
+                    text = cmd_text
 
-        # 4. Check registry and dispatch
-        if cmd_text in self.command_registry:
-            handler = self.command_registry[cmd_text]
-            try:
-                # Update text in event in case it was alias-mapped
-                event.text = text
-                await handler(event)
-            except Exception as e:
-                print(f"Error executing command '{cmd_text}': {e}")
-                if event.is_self:
-                    try:
-                        await event.edit(event.t("common.error_in", command=cmd_text, error=e))
-                    except:
-                        pass
+            # 4. Check registry and dispatch
+            if cmd_text in self.command_registry:
+                handler = self.command_registry[cmd_text]
+                try:
+                    # Update text in event in case it was alias-mapped
+                    event.text = text
+                    await handler(event)
+                except Exception as e:
+                    print(f"Error executing command '{cmd_text}': {e}")
+                    if event.is_self:
+                        try:
+                            await event.edit(event.t("common.error_in", command=cmd_text, error=e))
+                        except Exception:
+                            pass
+
+        # 5. Run module watchers for every message
+        disabled_modules = self.client.db.get(SETTINGS_NS, "disabled_modules", [])
+        for module in self.modules:
+            if module.__class__.__name__ in disabled_modules:
+                continue
+            watcher = getattr(module, "watcher", None)
+            if watcher is not None:
+                try:
+                    await watcher(event)
+                except Exception as e:
+                    print(f"Error in watcher {module.__class__.__name__}: {e}")
